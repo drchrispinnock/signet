@@ -201,7 +201,7 @@ struct NodeIdentityTests {
         #expect(Network.shadownet.expectedChainID == "NetXsqzbfFenSTS")
         #expect(Network.bakingnet.expectedChainID == "NetXvNVUNbWHxGt")
         #expect(Network.ushuaianet.expectedChainID == "NetXpX8WSZkAZZA")
-        #expect(Network.weeklynet.expectedChainID == nil && Network.quantumnet.expectedChainID == nil && Network.custom.expectedChainID == nil)
+        #expect(Network.weeklynet.expectedChainID == nil && Network.ushuaia2net.expectedChainID == nil && Network.quantumnet.expectedChainID == nil && Network.custom.expectedChainID == nil)
     }
 
     @Test @MainActor func theModelAsksTheNodeBeforeItIsAdopted() async {
