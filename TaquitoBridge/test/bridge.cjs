@@ -66,4 +66,28 @@ async function load(file) {
   assert.throws(() => bridge.withdrawParams('KT1short', me, '1'), /Not a gateway contract/);
   await assert.rejects(bridge.sendEtherlinkWithdrawal('https://offline.invalid', JSON.stringify({ kind: 'secret', key: 'edsk', address: me }), bridge.ETHERLINK_GATEWAY, '0', '{}'), /not estimated|Invalid operation|Not an amount/);
   console.log('PASS 8.0: an Etherlink withdrawal calls the withdrawal precompile through the gateway with the tez attached, to the signer itself');
+
+  // EVM calls (EVM dApps): the generic `%call`, POST http://ethereum/<to> with the raw calldata
+  // as body. These parameters delivered `0xdeadbeef` followed by 36 bytes of 0x11 to a logging
+  // contract on Previewnet byte for byte, with the alias as msg.sender and tx.origin
+  // (operation oozmZo7myzG2xcw7e3sdrwDVBTGQ98Jr7xKQwE1THRRo9cfDKvM, 28 November 2026).
+  const logger = '0xa52e14cfd6b809da2ac1f0d4243fa590618d081a';
+  const raw = 'deadbeef' + '11'.repeat(36);
+  assert.deepEqual(JSON.parse(JSON.stringify(bridge.evmCallParams(bridge.ETHERLINK_GATEWAY, logger, raw, '0'))), { to: bridge.ETHERLINK_GATEWAY, amount: 0, mutez: true, parameter: { entrypoint: 'call', value: { prim: 'Pair', args: [
+    { string: 'http://ethereum/0xa52e14cfd6b809da2ac1f0d4243fa590618d081a' },
+    { prim: 'Pair', args: [[], { prim: 'Pair', args: [{ bytes: raw }, { prim: 'Pair', args: [{ int: '1' }, { prim: 'None' }] }] }] }] } } });
+  // With no calldata it is exactly octez.js's own native transfer through the gateway.
+  const utilsBuild = await build({ stdin: { contents: 'export { buildMichelsonToEvmCall, toTransferParams } from "@tezos-x/octez.js-utils";', resolveDir: path.resolve(__dirname, '../src') }, bundle: true, write: false, format: 'iife', globalName: 'U', platform: 'browser', target: 'safari17' });
+  const utilsContext = { TextEncoder, TextDecoder, crypto: crypto.webcrypto, console: { log() {}, warn() {}, error() {} } };
+  vm.createContext(utilsContext); vm.runInContext(utilsBuild.outputFiles[0].text, utilsContext);
+  const reference = utilsContext.U.toTransferParams(utilsContext.U.buildMichelsonToEvmCall({ to: logger, value: 3000000000000000000n }));
+  assert.equal(JSON.stringify(bridge.evmCallParams(bridge.ETHERLINK_GATEWAY, logger, '', '3000000')), JSON.stringify(reference));
+  for (const bad of ['', '0x1234', 'a52e14cfd6b809da2ac1f0d4243fa590618d081a', '0xa52e14cfd6b809da2ac1f0d4243fa590618d081', 'tz1P8tYig9tpCKvH9JwBwiDviAmAUX3gPKkr', 7]) assert.throws(() => bridge.evmCallParams(bridge.ETHERLINK_GATEWAY, bad, '', '0'), /Not an EVM address/, String(bad));
+  for (const bad of ['0xdeadbeef', 'DEADBEEF', 'deadbee', 'zz', 12]) assert.throws(() => bridge.evmCallParams(bridge.ETHERLINK_GATEWAY, logger, bad, '0'), /lowercase hex/, String(bad));
+  assert.throws(() => bridge.evmCallParams(bridge.ETHERLINK_GATEWAY, logger, 'dead', '0'), /shorter than a function selector/);
+  assert.throws(() => bridge.evmCallParams(bridge.ETHERLINK_GATEWAY, logger, 'aa'.repeat(bridge.EVM_CALLDATA_LIMIT + 1), '0'), /longer than/);
+  for (const bad of ['-1', '1.5', '01', '', '9007199254740993', 5]) assert.throws(() => bridge.evmCallParams(bridge.ETHERLINK_GATEWAY, logger, '', bad), /Not an amount of tez/, String(bad));
+  assert.throws(() => bridge.evmCallParams('KT1short', logger, '', '0'), /Not a gateway contract/);
+  await assert.rejects(bridge.sendEvmCall('https://offline.invalid', JSON.stringify({ kind: 'secret', key: 'edsk', address: me }), bridge.ETHERLINK_GATEWAY, logger, 'dead', '0', '{}'), /not estimated|Invalid operation|shorter than/);
+  console.log('PASS EVM calls: raw calldata goes through the gateway\'s %call to http://ethereum/<to>, an empty one is octez.js\'s native transfer, and bad input is refused before signing');
 })().catch((error) => { console.error('FAIL', error); process.exit(1); });

@@ -895,6 +895,23 @@ automatic download is off by default. The updater is not started under the test 
   context and amount are still the same; `BridgeSheet` re-estimates whenever they change and
   retains the submitted account/network/amount for the result and explorer link.
   `EtherlinkLiveTests.sendsTezBetweenAccountsOnEtherlink` is the live round trip.
+  **EVM calls (EVM dApps, branch `claude@evm-dapps`; design and Previewnet spike in
+  `docs/spec/EVMdapps.md`).** A tz1–tz3 account acts on the EVM side as its Etherlink 8.0 alias
+  through the gateway's generic `%call`: a POST to `http://ethereum/<0x address>` with the raw
+  calldata as body (empty for a plain transfer) and the tez attached as `msg.value`; the alias is
+  both `msg.sender` and `tx.origin`, any selector works (unlike `%call_evm` and octez.js's
+  `buildMichelsonToEvmCall`, which need the method's signature), and a call that would revert
+  fails at the estimate. `EVMCall` (`Signet/Models/EVMCall.swift`) takes a dApp's
+  `{to, data, value}` (wei as a hex quantity or decimal, converted to mutez exactly; finer than
+  a mutez or above 2⁵³ is refused; calldata up to 64 KB) and computes the EVM-side hash
+  (`transactionHash(forOperation:)`, Keccak-256 of "evm" ‖ the operation hash bytes, octez.js's
+  `getEthereumTransactionHash`). `ChainService.estimateEVMCall` / `sendEVMCall` (Layer 2 services
+  only; bridge `evmCallParams` / `estimateEvmCall` / `sendEvmCall`, a signing call) go through
+  the approved-limits path. `Network.l2EVMRPCURL` / `l2EVMChainID` name the EVM side (mainnet
+  42793, Shadownet 127823, Previewnet 128064) and `EVMNode` reads receipts, balances, code and
+  the chain id there. The alias's EVM balance is always 0 (an EIP-7702 forwarder passes tez on),
+  and there is no ERC-1271, so message signing cannot be offered. `EVMCallTests`,
+  `test/bridge.cjs`, and `EtherlinkLiveTests.callsTheEVMSideOfPreviewnetFromATezosAccount`.
   **Move assets.** "Move assets…" (both menus, under Bridge, enabled by
   `WalletViewModel.canMoveAssets`) opens `MoveAssetsSheet`: From (an implicit account we can
   sign for, `moveSources`, the selected one first) and To (any other implicit account in the

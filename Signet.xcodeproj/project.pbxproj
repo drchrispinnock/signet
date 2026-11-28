@@ -21,6 +21,7 @@
 		0CED335B769FC20C5E1FBF97 /* ChainServiceTestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37D1A33134A80A7023ED60D8 /* ChainServiceTestSupport.swift */; };
 		0D1CBA87D5C676173EF6E37B /* EncryptedKeyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 766EF1D905BA708A70AD1DC1 /* EncryptedKeyTests.swift */; };
 		0DC2DAF901DB2FA364724E8F /* RememberKeySheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C91E197F985BCEF1138D6E /* RememberKeySheet.swift */; };
+		0F90962F3088298AB95C35E0 /* EVMCall.swift in Sources */ = {isa = PBXBuildFile; fileRef = B465C437CF7BD55110A64D77 /* EVMCall.swift */; };
 		10516DDFD3C74F49D141E4A6 /* ActionButtonsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB238C502C752F4198363525 /* ActionButtonsView.swift */; };
 		106651053D6D3D7146E519CC /* Markua.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31E5FB64C56750FA8FF662CD /* Markua.swift */; };
 		11CEF9E29CD3974441DD8264 /* NFTOperationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DEE882D55E1D1094B727BE6 /* NFTOperationTests.swift */; };
@@ -143,6 +144,7 @@
 		9A50DF0C91F302D787DAC298 /* ShieldSettingsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1386A6C986042437122AE94 /* ShieldSettingsSheet.swift */; };
 		9C76914707853D3D3BF484BF /* NetworkBadgeMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = F13F6EF9356E3F5DA0AA03F5 /* NetworkBadgeMenu.swift */; };
 		9D02BBA44BF0655F9D191FC8 /* tzel-shadownet-producer.json in Resources */ = {isa = PBXBuildFile; fileRef = 1215AD142745D76B5C97441C /* tzel-shadownet-producer.json */; };
+		9D21AF404F5B2FED0A85A27F /* EVMCallTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C873C484CD5E60B911D12D11 /* EVMCallTests.swift */; };
 		9D832937DA172705C3CCB872 /* ConnectDAppSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53331E96FFD222A1898C7F83 /* ConnectDAppSheet.swift */; };
 		A1BE576EEB551E14BF193DF9 /* SendShieldedSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A5BBFB074C40EFAD3D902C8 /* SendShieldedSheet.swift */; };
 		A4C2D6AE665CA6309C22E732 /* TezosTransaction.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BB43BB3B884C40E4BF7D28D /* TezosTransaction.swift */; };
@@ -215,6 +217,7 @@
 		E7EA15D2639194B6837F7822 /* SessionKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0678EA4CF0B0ADB9DEBC3FB9 /* SessionKeys.swift */; };
 		E9B824ED46A889B73CC8485C /* TokenTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A8C3F27FDBA04A985D8BCA3 /* TokenTests.swift */; };
 		EA7361CD000089D9335096FC /* DomainReminders.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68B7A436DA762212297F545D /* DomainReminders.swift */; };
+		EAA101B75AED5546042FB90E /* EVMNode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CC1EF9A9F836834F01BAEA2 /* EVMNode.swift */; };
 		EAEF01D7B57BA984CCB2B996 /* TokenListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FC9EC06EA2E130C77234325 /* TokenListView.swift */; };
 		EF95FCA913AF57192E117231 /* ChainSidePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47DEB85641DED691823EF5B1 /* ChainSidePicker.swift */; };
 		EFDB94E16FD6390A50E7CBE2 /* JSONValue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B8A25CB62696FFB8F173814 /* JSONValue.swift */; };
@@ -328,6 +331,7 @@
 		5AC9386B2C2BD2D795CADA7B /* ShieldedService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShieldedService.swift; sourceTree = "<group>"; };
 		5BD932CF4FDC70FD16F70AD4 /* AddAddressSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddAddressSheet.swift; sourceTree = "<group>"; };
 		5C368DB40E25AA303DD76D49 /* ImageLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageLoader.swift; sourceTree = "<group>"; };
+		5CC1EF9A9F836834F01BAEA2 /* EVMNode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EVMNode.swift; sourceTree = "<group>"; };
 		5DC50BA0743BD7F6C02007F2 /* PrivateFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivateFile.swift; sourceTree = "<group>"; };
 		5FC9EC06EA2E130C77234325 /* TokenListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TokenListView.swift; sourceTree = "<group>"; };
 		5FDC0BA7147DF838014CACF0 /* TezosDomainsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TezosDomainsService.swift; sourceTree = "<group>"; };
@@ -403,6 +407,7 @@
 		A8F7142388FBD9770414F6F0 /* Base58.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Base58.swift; sourceTree = "<group>"; };
 		AB50A0A29E240FA235C9FE67 /* Signet-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Signet-Bridging-Header.h"; sourceTree = "<group>"; };
 		ADC69668A535E699142B2FC8 /* ExportKeySheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportKeySheet.swift; sourceTree = "<group>"; };
+		B465C437CF7BD55110A64D77 /* EVMCall.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EVMCall.swift; sourceTree = "<group>"; };
 		B5E264E393D7C759C2774CF1 /* WalletViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalletViewModel.swift; sourceTree = "<group>"; };
 		B608852FCC414F389A5B28DD /* ShieldedTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShieldedTests.swift; sourceTree = "<group>"; };
 		B6235684DA80D41E648F46CE /* MoveAssetsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoveAssetsTests.swift; sourceTree = "<group>"; };
@@ -420,6 +425,7 @@
 		C010E1B71F572FFBE46D1233 /* ChainService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChainService.swift; sourceTree = "<group>"; };
 		C3A48078F3336DCF0514ED8D /* Credits.rtf */ = {isa = PBXFileReference; lastKnownFileType = text.rtf; path = Credits.rtf; sourceTree = "<group>"; };
 		C6DA319AA4EE1C529012FFFD /* DAppPairingLinkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DAppPairingLinkTests.swift; sourceTree = "<group>"; };
+		C873C484CD5E60B911D12D11 /* EVMCallTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EVMCallTests.swift; sourceTree = "<group>"; };
 		CAA4DCC1C0CAF33159BE4D59 /* AddressTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddressTests.swift; sourceTree = "<group>"; };
 		CB2F8374A48C3D15B41A0E14 /* LedgerSessions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerSessions.swift; sourceTree = "<group>"; };
 		CC4C9564242D0121528FCBA7 /* BridgeSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BridgeSheet.swift; sourceTree = "<group>"; };
@@ -565,6 +571,7 @@
 				F940745F8842D7E206AB1B3D /* DAppRequest.swift */,
 				68B7A436DA762212297F545D /* DomainReminders.swift */,
 				1F65795A4757E28C3485E4E9 /* EtherlinkGovernance.swift */,
+				B465C437CF7BD55110A64D77 /* EVMCall.swift */,
 				42FFEDDCB3BE24F2E5C54DE0 /* Governance.swift */,
 				954497D4B4D19FB45CC12B96 /* KeyMaterial.swift */,
 				BE63980D21D8BB51234CA56F /* Layer2Branding.swift */,
@@ -633,6 +640,7 @@
 				766EF1D905BA708A70AD1DC1 /* EncryptedKeyTests.swift */,
 				E5783D543AC1CCB9DECBA9F7 /* EtherlinkGovernanceTests.swift */,
 				6F326EFF5948C06B4E3F0080 /* EtherlinkTests.swift */,
+				C873C484CD5E60B911D12D11 /* EVMCallTests.swift */,
 				05930E7B824730A8A1C63579 /* FaucetTests.swift */,
 				DED1887E4B6FF251D1DBA07B /* GettingStartedTests.swift */,
 				D977091AD40A9EF61E257FD4 /* GovernanceTests.swift */,
@@ -722,6 +730,7 @@
 				08FB43B12028F0D54446D75E /* DeveloperSettings.swift */,
 				D062D03500558C6967CDE5F7 /* DomainReminderService.swift */,
 				2480FCA7277757AFED969B9B /* EndpointPolicy.swift */,
+				5CC1EF9A9F836834F01BAEA2 /* EVMNode.swift */,
 				8EED1010B47F417371C6C455 /* FaucetService.swift */,
 				5C368DB40E25AA303DD76D49 /* ImageLoader.swift */,
 				4D4B9106C1A9902CED9500D0 /* IPFS.swift */,
@@ -968,6 +977,8 @@
 				F614927644B7CC3F991BFF2F /* DomainReminderService.swift in Sources */,
 				EA7361CD000089D9335096FC /* DomainReminders.swift in Sources */,
 				CCE991CE15CCAB79FA4E9CCB /* DownloadNFTsSheet.swift in Sources */,
+				0F90962F3088298AB95C35E0 /* EVMCall.swift in Sources */,
+				EAA101B75AED5546042FB90E /* EVMNode.swift in Sources */,
 				1989A008D2B48218806C9BF3 /* EndpointPolicy.swift in Sources */,
 				E1C4EBCEFA107012455E7B76 /* EtherlinkGovernance.swift in Sources */,
 				6320E3CC63FE30C4B1530340 /* EtherlinkGovernanceView.swift in Sources */,
@@ -1102,6 +1113,7 @@
 				1E58B28BB008021DE7777CC1 /* DomainRemindersTests.swift in Sources */,
 				AD54FF4DB11D7541ECBC485C /* DomainTransferTests.swift in Sources */,
 				B8AC048520810D1A15C24AC9 /* DomainsTabTests.swift in Sources */,
+				9D21AF404F5B2FED0A85A27F /* EVMCallTests.swift in Sources */,
 				0D1CBA87D5C676173EF6E37B /* EncryptedKeyTests.swift in Sources */,
 				537E3E8FC9A4C84599B3378A /* EtherlinkGovernanceTests.swift in Sources */,
 				65F83E81496B528EBEA756D9 /* EtherlinkTests.swift in Sources */,

@@ -140,6 +140,16 @@ struct MockChainService: ChainService {
         return SentOperation(hash: "ooMockWithdraw")
     }
 
+    func estimateEVMCall(from wallet: Wallet, call: EVMCall) async throws -> TransferEstimate {
+        TransferEstimate(fee: Decimal(string: "0.0013")!, burn: 0, total: Decimal(string: "0.0013")! + call.tez, gasLimit: 1300, storageLimit: 0,
+                         limits: OperationLimits(feeMutez: "1300", gasLimit: 1300, storageLimit: 0))
+    }
+
+    func sendEVMCall(from wallet: Wallet, signer: SigningKey, call: EVMCall, limits: OperationLimits) async throws -> SentOperation {
+        if wallet.keyKind == .encrypted, case .secret(_, let passphrase, _) = signer, passphrase != "correct horse" { throw ChainError.wrongPassphrase }
+        return SentOperation(hash: "ooMockEVMCall")
+    }
+
     func estimateEtherlinkLink(from wallet: Wallet) async throws -> TransferEstimate {
         TransferEstimate(fee: Decimal(string: "0.001291")!, burn: 0, total: Decimal(string: "0.001291")!, gasLimit: 2000, storageLimit: 0,
                          limits: OperationLimits(feeMutez: "1291", gasLimit: 2000, storageLimit: 0))

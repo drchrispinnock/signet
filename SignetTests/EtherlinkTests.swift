@@ -331,6 +331,69 @@ extension EtherlinkLiveTests {
         #expect(try await layer2.waitForConfirmation(of: link.hash) > 0)
         #expect(try await layer2.etherlinkAliasStatus(for: wallet.address) == .linked(evmAddress: alias))
     }
+
+    /// EVM dApps: calls from a fresh tz1 through the gateway's `%call`, read back on the EVM
+    /// side. A plain transfer to a fresh EVM address arrives; raw calldata reaches a logging
+    /// contract with the alias as `msg.sender` and `tx.origin`; a call that reverts is refused
+    /// at the estimate. The two contracts were deployed on Previewnet for the spike of 28
+    /// November 2026 (`docs/spec/EVMdapps.md`); after a Previewnet reset those parts are
+    /// skipped with a note until they are deployed again.
+    @Test(.tags(.network), .liveNetwork, .timeLimit(.minutes(10)))
+    func callsTheEVMSideOfPreviewnetFromATezosAccount() async throws {
+        let layer1 = TaquitoChainService(network: Network.shadownetPreviewnet)
+        let layer2Network = try #require(Network.shadownetPreviewnet.layer2)
+        let layer2 = TaquitoChainService(network: layer2Network)
+        let node = EVMNode(url: try #require(layer2Network.l2EVMRPCURL))
+        #expect(try await node.chainID() == 128064)
+        let material = try await KeyGenerator().generate(scheme: .tz1)
+        let wallet = Wallet(alias: "evm-test", address: Address(material.address), scheme: .tz1, publicKey: material.publicKey, keyKind: .unencrypted)
+        let signer = SigningKey.secret(material.secretKey, passphrase: nil, address: wallet.address)
+        let alias = EtherlinkAlias.address(for: wallet.address)
+
+        let faucet = try #require(FaucetService(network: .shadownet))
+        _ = try await faucet.requestTez(to: wallet.address, amount: 10)
+        var funded = false
+        for _ in 0..<40 { try await Task.sleep(for: .seconds(4)); if let b = try? await layer1.tezBalance(for: wallet.address), b.spendable >= 10 { funded = true; break } }
+        #expect(funded)
+        let deposit = try await layer1.estimateEtherlinkDeposit(from: wallet, amount: 5)
+        _ = try await layer1.waitForConfirmation(of: try await layer1.sendEtherlinkDeposit(from: wallet, signer: signer, amount: 5, limits: try #require(deposit.limits)).hash)
+        var credited = false
+        for _ in 0..<45 { try await Task.sleep(for: .seconds(4)); if let b = try? await layer1.etherlinkBalance(for: wallet.address), b >= 5 { credited = true; break } }
+        try #require(credited)
+
+        func run(_ call: EVMCall) async throws -> EVMNode.Receipt {
+            let estimate = try await layer2.estimateEVMCall(from: wallet, call: call)
+            #expect(estimate.burn == 0 && estimate.fee < Decimal(string: "0.01")!)
+            let sent = try await layer2.sendEVMCall(from: wallet, signer: signer, call: call, limits: try #require(estimate.limits))
+            #expect(try await layer2.waitForConfirmation(of: sent.hash) > 0)
+            let hash = try #require(EVMCall.transactionHash(forOperation: sent.hash))
+            for _ in 0..<15 { if let receipt = try await node.receipt(for: hash) { return receipt }; try await Task.sleep(for: .seconds(2)) }
+            throw EVMNode.Failure.badReply
+        }
+
+        // A plain transfer of 1 tez to an address nobody has used.
+        let fresh = "0x" + (0..<20).map { _ in String(format: "%02x", UInt8.random(in: 0...255)) }.joined()
+        let transfer = try await run(try EVMCall(to: fresh, data: nil, value: "1000000000000000000"))
+        #expect(transfer.succeeded && transfer.from == alias)
+        #expect(try await node.balance(of: fresh) == "1000000000000000000")
+
+        let logger = "0xa52e14cfd6b809da2ac1f0d4243fa590618d081a", reverter = "0xba717ce7c6e16b3bb9069c0fb77ae32afd1d0ac8"
+        guard try await node.code(at: logger).count > 2, try await node.code(at: reverter).count > 2 else {
+            print("Previewnet has been reset: deploy the logger and reverter again (docs/spec/EVMdapps.md) to run the rest")
+            return
+        }
+        // Raw calldata with an unknown selector and 0.5 tez reaches the logger as it is.
+        let calldata = "c0ffee00" + String(repeating: "42", count: 40)
+        let logged = try await run(try EVMCall(to: logger, data: "0x" + calldata, value: "500000000000000000"))
+        let entry = try #require(logged.logs.first { $0.address == logger })
+        let word = { (index: Int) in String(entry.data.dropFirst(2 + 64 * index).prefix(64)) }
+        #expect(logged.succeeded && logged.from == alias)
+        #expect(word(0).hasSuffix(alias.dropFirst(2)) && word(1).hasSuffix(alias.dropFirst(2)), "msg.sender and tx.origin are the alias")
+        #expect(word(2) == String(format: "%064llx", 500_000_000_000_000_000 as UInt64))
+        #expect(entry.data.dropFirst(2 + 64 * 3) == calldata)
+        // A reverting call is refused before anything is signed.
+        await #expect(throws: (any Error).self) { try await layer2.estimateEVMCall(from: wallet, call: try EVMCall(to: reverter, data: "0xdeadbeef", value: nil)) }
+    }
 }
 
 /// F20: the saved-state encoding of a network's node, Layer 2 and links is a pure value round trip.

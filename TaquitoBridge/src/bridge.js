@@ -162,6 +162,54 @@ export async function sendEtherlinkWithdrawal(rpcUrl, signerSpec, gateway, amoun
   return sendApproved(tk, rpcUrl, "transaction", params, limits);
 }
 
+// EVM calls from a tz account (EVM dApps, November 2026). The gateway's generic `%call`
+// entrypoint is an HTTP-style request, `pair url (pair headers (pair body (pair method
+// callback)))`; a POST to `http://ethereum/<0x address>` with the calldata as body runs that
+// EVM call with the account's alias as `msg.sender` (and `tx.origin`), and the tez sent with
+// the operation as `msg.value`. Unlike `%call_evm`, which wants the method's signature and
+// re-derives the selector from it, any calldata goes as it is: checked live on Previewnet
+// (Etherlink 8.0) on 28 November 2026. An empty body is a plain transfer of tez.
+
+/** At most this much calldata (bytes); far above any real dApp call, well under an operation's size limit. */
+export const EVM_CALLDATA_LIMIT = 64 * 1024;
+
+/** `%call` to `to` with `dataHex` (no 0x, may be empty) and `amountMutez` (decimal string) attached. */
+export function evmCallParams(gateway, to, dataHex, amountMutez) {
+  if (!/^KT1[1-9A-HJ-NP-Za-km-z]{33}$/.test(gateway)) throw new Error(`Not a gateway contract: ${gateway}`);
+  if (typeof to !== "string" || !/^0x[0-9a-fA-F]{40}$/.test(to)) throw new Error(`Not an EVM address: ${to}`);
+  if (typeof dataHex !== "string" || !/^([0-9a-f]{2})*$/.test(dataHex)) throw new Error("The call data is not lowercase hex bytes");
+  if (dataHex.length / 2 > EVM_CALLDATA_LIMIT) throw new Error(`The call data is longer than ${EVM_CALLDATA_LIMIT} bytes`);
+  if (dataHex.length > 0 && dataHex.length < 8) throw new Error("The call data is shorter than a function selector");
+  const amount = typeof amountMutez === "string" && /^(0|[1-9][0-9]*)$/.test(amountMutez) ? Number(amountMutez) : NaN;
+  if (!Number.isSafeInteger(amount)) throw new Error(`Not an amount of tez: ${amountMutez}`);
+  return {
+    to: gateway,
+    amount,
+    mutez: true,
+    parameter: { entrypoint: "call", value: { prim: "Pair", args: [
+      { string: "http://ethereum/" + to.toLowerCase() },
+      { prim: "Pair", args: [[], { prim: "Pair", args: [{ bytes: dataHex }, { prim: "Pair", args: [{ int: "1" }, { prim: "None" }] }] }] },
+    ] } },
+  };
+}
+
+/** Fee and limits for the EVM call from `source` on the Michelson interface node `rpcUrl`. A call that would revert fails here. */
+export async function estimateEvmCall(rpcUrl, source, publicKey, gateway, to, dataHex, amountMutez) {
+  const params = evmCallParams(gateway, to, dataHex, amountMutez);
+  const tk = new TezosToolkit(rpcUrl);
+  tk.setSignerProvider(readOnlySigner(publicKey, source));
+  return approvedEstimate(tk, "transaction", params, await tk.estimate.transfer(params));
+}
+
+/** Signs and injects the EVM call with exactly the approved limits (S14); `{ hash, injected, signedBytes }` (S15). */
+export async function sendEvmCall(rpcUrl, signerSpec, gateway, to, dataHex, amountMutez, limitsJson) {
+  const limits = parseLimits(limitsJson);
+  const params = evmCallParams(gateway, to, dataHex, amountMutez);
+  const tk = new TezosToolkit(rpcUrl);
+  tk.setSignerProvider(await signerFor(signerSpec));
+  return sendApproved(tk, rpcUrl, "transaction", params, limits);
+}
+
 /** Signs and injects the link call with exactly the approved limits (S14); `{ hash, injected, signedBytes }` (S15). */
 export async function sendEtherlinkLink(rpcUrl, signerSpec, gateway, limitsJson) {
   const params = linkParams(gateway);

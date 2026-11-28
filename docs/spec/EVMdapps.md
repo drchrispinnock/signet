@@ -89,7 +89,7 @@ Use Reown's native Swift SDK, `reown-com/reown-swift` (`ReownWalletKit`, 2.4.1 o
 
 ## Plan, on branch `claude@evm-dapps`
 
-1. **Bridge calls:** `evmCallParams` / `estimateEvmCall` / `sendEvmCall` in `src/bridge.js` on the approved-limits path (raw-calldata `%call`), offline tests of the parameter, and a live Previewnet test repeating spike B to D through `TaquitoChainService`. Unknowns 1 to 5 are answered by the spike above.
+1. **Bridge calls — done (28 November 2026):** `evmCallParams` / `estimateEvmCall` / `sendEvmCall` in `src/bridge.js` on the approved-limits path (raw-calldata `%call`), offline tests of the parameter, and a live Previewnet test repeating spike B to D through `TaquitoChainService`. Unknowns 1 to 5 are answered by the spike above.
 2. **Reown WalletKit:** pairing, session proposal and request queue, behind a protocol with a mock for tests.
 3. **Sheets:** "EVM dApps…" (pair and sessions), the request sheet, Scan QR and `wc:` links.
 4. **Mainnet:** after Horus is live and the spike has been repeated on mainnet with small amounts.

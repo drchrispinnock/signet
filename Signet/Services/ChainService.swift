@@ -69,6 +69,12 @@ protocol ChainService: Sendable {
     /// A signing call: pays `amount` out to the same account on layer 1 after the rollup's challenge window.
     func sendEtherlinkWithdrawal(from wallet: Wallet, signer: SigningKey, amount: Decimal, limits: OperationLimits) async throws -> SentOperation
 
+    /// An EVM call from the account's alias through the gateway's `%call` (EVM dApps), on a
+    /// Layer 2 service only. The estimate fails for a call that would revert.
+    func estimateEVMCall(from wallet: Wallet, call: EVMCall) async throws -> TransferEstimate
+    /// A signing call: runs `call` on the EVM side with the approved `limits` (S14).
+    func sendEVMCall(from wallet: Wallet, signer: SigningKey, call: EVMCall, limits: OperationLimits) async throws -> SentOperation
+
     /// Signs raw bytes (hex) with no watermark, e.g. a packed "Tezos Signed Message". Returns the
     /// signer's public key and the prefixed signature (edsig/spsig/p2sig…).
     func signPayload(signer: SigningKey, payloadHex: String) async throws -> SignedPayload
@@ -138,6 +144,8 @@ extension ChainService {
     func tezosDomains(for address: Address) async throws -> [TezosDomain]? { nil }
     func estimateEtherlinkWithdrawal(from wallet: Wallet, amount: Decimal) async throws -> TransferEstimate { throw ChainError.notALayer2Service }
     func sendEtherlinkWithdrawal(from wallet: Wallet, signer: SigningKey, amount: Decimal, limits: OperationLimits) async throws -> SentOperation { throw ChainError.notALayer2Service }
+    func estimateEVMCall(from wallet: Wallet, call: EVMCall) async throws -> TransferEstimate { throw ChainError.notALayer2Service }
+    func sendEVMCall(from wallet: Wallet, signer: SigningKey, call: EVMCall, limits: OperationLimits) async throws -> SentOperation { throw ChainError.notALayer2Service }
 
     func pendingOperation(for address: Address) async throws -> SentOperation? { nil }
     func portfolio(for address: Address) async throws -> Portfolio {

@@ -80,6 +80,11 @@ struct Network: Hashable, Identifiable, Sendable {
     /// mainnet and Shadownet; a user-supplied Layer 2 node does not come with a bridge.
     var l2BridgeHelper: Address? = nil
     var l2Rollup: String? = nil
+    /// The Layer 2's EVM side: its JSON-RPC node and EIP-155 chain id, what EVM dApps talk to.
+    /// Signet only reads receipts there; its EVM calls go through the gateway on the Michelson
+    /// interface (`EVMCall`).
+    var l2EVMRPCURL: URL? = nil
+    var l2EVMChainID: Int? = nil
     /// TzKT for the Michelson interface and its explorer, where TzKT indexes it.
     var l2TzKTURL: URL? = nil
     var l2ExplorerURL: URL? = nil
@@ -104,7 +109,7 @@ struct Network: Hashable, Identifiable, Sendable {
     init(name: String, chain: String, rpcURL: URL, tezosDomainsURL: URL?, tzktURL: URL?, faucetURL: URL? = nil,
          faucetKind: FaucetKind = .teztnets, explorerURL: URL? = nil, expectedChainID: String? = nil,
          l2RPCURL: URL? = nil, l2DAppType: String? = nil, expectedL2ChainID: String? = nil, l2BridgeHelper: String? = nil, l2Rollup: String? = nil,
-         l2TzKTURL: URL? = nil, l2ExplorerURL: URL? = nil, etherlinkGovernance: [EtherlinkGovernance.Process: String] = [:],
+         l2TzKTURL: URL? = nil, l2ExplorerURL: URL? = nil, l2EVMRPCURL: URL? = nil, l2EVMChainID: Int? = nil, etherlinkGovernance: [EtherlinkGovernance.Process: String] = [:],
          etherlinkVotingContract: String? = nil,
          l2Name: String = "Etherlink", l2Chain: String? = nil, l2EnabledByDefault: Bool = false,
          shieldedAvailable: Bool = false, shielded: ShieldedConfig? = nil) {
@@ -142,6 +147,8 @@ struct Network: Hashable, Identifiable, Sendable {
         self.l2Rollup = l2Rollup
         self.l2TzKTURL = l2TzKTURL
         self.l2ExplorerURL = l2ExplorerURL
+        self.l2EVMRPCURL = l2EVMRPCURL
+        self.l2EVMChainID = l2EVMChainID
     }
 
     /// Etherlink's Michelson interface as a network of its own, for operations between tz
@@ -153,6 +160,8 @@ struct Network: Hashable, Identifiable, Sendable {
                            tzktURL: l2TzKTURL, explorerURL: l2ExplorerURL, expectedChainID: expectedL2ChainID)
         copy.layerNumber = 2
         copy.dappType = l2DAppType
+        copy.l2EVMRPCURL = l2EVMRPCURL
+        copy.l2EVMChainID = l2EVMChainID
         copy.l2BaseName = l2BaseName
         return copy
     }
@@ -354,6 +363,8 @@ struct Network: Hashable, Identifiable, Sendable {
         l2Rollup: "sr1Ghq66tYK9y3r8CC1Tf8i8m5nxh8nTvZEf",
         l2TzKTURL: URL(string: "https://api.etherlink.tzkt.io")!,
         l2ExplorerURL: URL(string: "https://etherlink.tzkt.io")!,
+        l2EVMRPCURL: URL(string: "https://node.mainnet.etherlink.com")!,
+        l2EVMChainID: 42793,
         // The contracts of the Ganesha update (May 2026); the earlier ones still answer but count for nothing.
         etherlinkGovernance: [.slow: "KT1AXRU3wLc87WNhLhVGrgqDGubLACUMUgPb", .fast: "KT19oUVQPnVLuUBYXrBVd46WJnNAMpqkKSwo"],
         // What both governance contracts name as their delegation_contract (November 2026).
@@ -375,6 +386,8 @@ struct Network: Hashable, Identifiable, Sendable {
         l2Rollup: "sr19fMYrr5C4qqvQqQrDSjtP31GcrWjodzvg",
         l2TzKTURL: URL(string: "https://api.shadownet.etherlink.tzkt.io")!,
         l2ExplorerURL: URL(string: "https://shadownet.etherlink.tzkt.io")!,
+        l2EVMRPCURL: URL(string: "https://node.shadownet.etherlink.com")!,
+        l2EVMChainID: 127823,
         shieldedAvailable: true,
         shielded: .shadownet
     )
@@ -402,6 +415,8 @@ struct Network: Hashable, Identifiable, Sendable {
         l2Rollup: "sr1BvTT7tVNneG2TeP18sixq57TxsZELebLu",
         l2TzKTURL: URL(string: "https://api.previewnet.tezosx.tzkt.io")!,
         l2ExplorerURL: URL(string: "https://previewnet.tezosx.tzkt.io")!,
+        l2EVMRPCURL: URL(string: "https://evm.previewnet.tezosx.nomadic-labs.com")!,
+        l2EVMChainID: 128064,
         l2Name: "Previewnet",
         l2Chain: "previewnet",
         l2EnabledByDefault: true,
