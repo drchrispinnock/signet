@@ -20,7 +20,7 @@ So Signet can be a "send transactions" wallet for EVM dApps, as smart-account wa
 | dApp asks for | Signet does |
 |---|---|
 | connect (`eth_accounts`, `eth_requestAccounts`, `eth_chainId`) | the alias, on Etherlink's EVM chain id (42793 mainnet, 127823 Shadownet, Previewnet's own) |
-| `eth_sendTransaction {to, data, value, gas?}` | `buildMichelsonToEvmCall` → `toTransferParams` (octez.js utils, already bundled) → the approved-limits path (estimate, show, sign with any key kind Signet signs with: clear, encrypted, Ledger, AirGap, remote) → inject on the Layer 2 Michelson node → answer `getEthereumTransactionHash(opHash)`, the synthetic EVM transaction the dApp then polls for a receipt |
+| `eth_sendTransaction {to, data, value, gas?}` | the gateway's generic `%call` with the calldata as body (see the spike: any selector works; octez.js's `buildMichelsonToEvmCall` only knows a handful of signatures) → the approved-limits path (estimate, show, sign with any key kind Signet signs with: clear, encrypted, Ledger, AirGap, remote) → inject on the Layer 2 Michelson node → answer `getEthereumTransactionHash(opHash)`, the synthetic EVM transaction the dApp then polls for a receipt |
 | `wallet_switchEthereumChain` | only between Etherlink networks Signet has Layer 2 on for; else error 4902 |
 | `personal_sign`, `eth_sign`, `eth_signTypedData*` | refused (EIP-1193 error 4200, "unsupported method") with an explanation in the sheet; a dApp that requires a sign-in will not work |
 | `eth_signTransaction`, `eth_sendRawTransaction` | refused: there is no EVM key |
@@ -56,9 +56,40 @@ Use Reown's native Swift SDK, `reown-com/reown-swift` (`ReownWalletKit`, 2.4.1 o
 5. **Alias state:** must the alias be materialized or linked first? Signet's Link flow already handles that.
 6. **Batches:** EIP-5792 `wallet_sendCalls` could map onto one Michelson group. Later.
 
+## Spike results (Previewnet, 28 November 2026)
+
+**Setup:**
+- A fresh tz1, `tz1TcZyM…`, funded from the Shadownet faucet and deposited to Previewnet. Its alias is `0xaf8b…7dff`.
+- A throwaway EVM key, funded by experiment A, which deployed two hand-assembled contracts:
+  - a logger (`0xa52e…081a`), which logs `msg.sender`, `tx.origin`, `msg.value` and the calldata for any call;
+  - a reverter (`0xba71…0ac8`), which always reverts.
+- Driven from Node with octez.js 25.1.0-rc.2 and viem, against the Layer 2 Michelson node and `evm.previewnet.tezosx.nomadic-labs.com` (chain id 128064).
+
+| # | What | Result |
+|---|---|---|
+| A | `%call` with no calldata (octez.js's bare transfer) of 3 tez to the EOA | Arrived. `eth_getTransactionReceipt(getEthereumTransactionHash(op))` answers status 1, `from` = alias. The synthetic transaction itself shows `to` = alias, `value` 0, `input` 0x, gas price 0. Don't rely on its fields; the receipt and logs are right. |
+| B | `%call_evm` `setNumber(uint256)` with 1 tez | Logger saw `msg.sender` = alias, **`tx.origin` = alias**, value 10¹⁸ wei, the exact calldata. Fee about 1,300 mutez, no storage. Receipt status 1. |
+| C | **Generic `%call` with the raw calldata as the HTTP body** (`POST http://ethereum/<to>`) | **Logger saw the calldata byte for byte** (`0xdeadbeef…`, a selector nobody knows). Fee about the same as B. |
+| D | `%call_evm` to the reverter | Simulation fails (`tezosx_internal.transfer.gateway_error`), so it is refused at estimate time and nothing is signed or injected. |
+| E | The alias on the EVM side | Code `0xef0100ff…ffff08`: an EIP-7702 delegation to the kernel's forwarder. Nonce 0, **balance 0** while the tz1 holds 21 tez on Layer 2. `eth_estimateGas` from the alias works without a value (641,092 gas for the logger). With a value it fails "lack of funds", because the alias holds nothing on the EVM side. |
+
+**What this changes:**
+1. **Any calldata can be sent**, so the signature problem is gone. octez.js maps a selector to a signature only from its short known list, but the generic `%call` entrypoint takes raw calldata. Signet should build `%call` itself:
+   - url `http://ethereum/<to>`, method 1 (POST), no headers, body = calldata, value in mutez;
+   - `weiToMutezExact`, so a value finer than a mutez is refused.
+   It should not use `buildMichelsonToEvmCall` for calls with calldata.
+2. **`tx.origin == msg.sender`** inside a NAC call, so contracts that insist on EOA callers accept it.
+3. **Reverts are caught before signing**, as Signet's approved-limits path wants.
+4. **dApps see a native balance of 0** (finding E):
+   - the account's tez live on the Michelson side and the forwarder passes anything sent to the alias straight on;
+   - a dApp that checks the XTZ balance before enabling a button, or estimates gas with a value, will balk;
+   - ERC-20s and NFTs are held by the alias, so token balances are right.
+   Ask Trilitech whether the EVM node can report the tz account's balance for its alias (`eth_getBalance`), as a unified balance. This is the second request beside ERC-1271.
+5. Receipts work, so dApps that wait for confirmation will see it.
+
 ## Plan, on branch `claude@evm-dapps`
 
-1. **Spike (bridge only):** `evmCallParams` / `estimateEvmCall` / `sendEvmCall` in `src/bridge.js` on the approved-limits path, plus a live Previewnet test that does approve then transferFrom on a test ERC-20 and checks the receipt via the EVM RPC. This answers unknowns 1–5 and gives "Send to an EVM contract" even without WalletConnect.
+1. **Bridge calls:** `evmCallParams` / `estimateEvmCall` / `sendEvmCall` in `src/bridge.js` on the approved-limits path (raw-calldata `%call`), offline tests of the parameter, and a live Previewnet test repeating spike B to D through `TaquitoChainService`. Unknowns 1 to 5 are answered by the spike above.
 2. **Reown WalletKit:** pairing, session proposal and request queue, behind a protocol with a mock for tests.
 3. **Sheets:** "EVM dApps…" (pair and sessions), the request sheet, Scan QR and `wc:` links.
 4. **Mainnet:** after Horus is live and the spike has been repeated on mainnet with small amounts.
