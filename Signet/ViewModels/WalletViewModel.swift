@@ -93,6 +93,12 @@ final class WalletViewModel {
     /// Paper keys imported for this run only: in memory, never in the directory or a backup.
     private(set) var sessionWallets: [Wallet] = []
     private let sessionKeys = SessionKeyStore()
+    /// Wallet passwords remembered for a few minutes (Settings > Passwords), memory only.
+    private let passphraseCache = PassphraseCache()
+    /// Bumped whenever a remembered password appears or goes, so password fields redraw.
+    private(set) var passphraseCacheRevision = 0
+    /// Minutes a typed password is remembered (`PasswordCacheSettings`); tests pass their own.
+    let passwordCacheMinutes: @MainActor () -> Int
     /// Named contracts (octez-client `contracts` aliases): the KT1 entries of the address book,
     /// which is where created and added multisigs go.
     var multisigContracts: [MultisigContract] {
@@ -210,8 +216,17 @@ final class WalletViewModel {
     var canProveSelectedKey: Bool { selectedWallet?.scheme == .tz4 && (canExportSelectedKey || selectedWallet?.remoteSigner != nil) }
     var isPresentingGovernance = false
     var isPresentingBridge = false
+    var isPresentingMoveAssets = false
     /// The NFTs a Transfer or Burn was started on from the grid's context menu; the sheet shows while set.
     var nftOperation: NFTOperation? = nil
+    /// The fungible token a Transfer was started on from the Assets tab; the sheet shows while set.
+    var tokenOperation: AssetBalance? = nil
+    /// The name a Transfer was started on from the Domains tab; the sheet shows while set.
+    var domainOperation: TezosDomain? = nil
+    /// Names the user's accounts own that expire within two months (domain expiry reminders),
+    /// soonest first; the dashboard lists them until renewed or dismissed for the session.
+    var expiringDomains: [DomainReminderService.OwnedName] = []
+    var expiringDomainsDismissed = false
     /// The tokens whose artwork is being downloaded, while the Download sheet is up.
     var nftDownload: NFTDownload? = nil
     var isPresentingShield = false
@@ -326,9 +341,9 @@ final class WalletViewModel {
     func layerEmptyText(for noun: String) -> String? {
         guard filtersLayers else { return nil }
         switch shownLayers {
-        case []: return "Select Tezos or Etherlink to show \(noun)."
+        case []: return "Select Tezos or \(Brand.l2) to show \(noun)."
         case [1]: return "No \(noun) on Tezos in this account."
-        case [2]: return "No \(noun) on Etherlink in this account."
+        case [2]: return "No \(noun) on \(Brand.l2) in this account."
         default: return nil
         }
     }
@@ -697,8 +712,10 @@ final class WalletViewModel {
         startDApps: Bool = false,
         shieldedStoreFactory: (@Sendable (URL?, String) -> any ShieldedWalletStore)? = nil,
         shieldedRollupFactory: (@Sendable (ShieldedConfig) -> any ShieldedRollup)? = nil,
-        shieldedBridge: TaquitoBridge = .shared
+        shieldedBridge: TaquitoBridge = .shared,
+        passwordCacheMinutes: (@MainActor () -> Int)? = nil
     ) {
+        self.passwordCacheMinutes = passwordCacheMinutes ?? { PasswordCacheSettings.minutes() }
         self.backupSettings = backupSettings
         self.shieldedStoreFactory = shieldedStoreFactory ?? { _, _ in InMemoryShieldedWalletStore() }
         self.shieldedRollupFactory = shieldedRollupFactory ?? { config in RollupNodeService(config: config) }
@@ -767,6 +784,8 @@ final class WalletViewModel {
         if startDApps, !self.wallets.isEmpty {
             Task { await dapps.start() }
         }
+
+        passphraseCache.onChange = { [weak self] in self?.passphraseCacheRevision += 1 }
 
         // A new head means balances or history may have moved; refresh (not while one is running).
         nodeMonitor.onNewHead = { [weak self] _ in
@@ -847,6 +866,7 @@ final class WalletViewModel {
         let directory = url.standardizedFileURL
         guard directory != walletDirectory?.standardizedFileURL else { return }
         walletDirectoryRevision = UUID()
+        passphraseCache.forgetAll()
         directorySettings.set(directory)
         let stores = storeFactory(directory)
         walletStore = stores.wallets
@@ -889,6 +909,7 @@ final class WalletViewModel {
             clearChainData()
             return
         }
+        Task { await refreshDomainList() }
         let chain = self.chain
         let layer2 = self.layer2Chain
         let address = mine.address
@@ -1081,6 +1102,7 @@ final class WalletViewModel {
         // entries against the password-verified snapshot under the same lock as deletion.
         guard walletDirectoryRevision == revision else { throw WalletError.directoryChanged }
         try store.remove(wallet, matching: snapshot)
+        passphraseCache.forget(wallet.address)
         wallets = (try? store.load()) ?? wallets.filter { $0.id != wallet.id }
         selectAfterRemoval()
         await backUp()
@@ -1098,6 +1120,7 @@ final class WalletViewModel {
             _ = try await keyImporter.decrypt(secretKey: snapshot.secretKey, passphrase: passphrase)
         }
         try sessionKeys.remove(matching: snapshot)
+        passphraseCache.forget(snapshot.wallet.address)
         sessionWallets = sessionKeys.wallets
         selectAfterRemoval()
     }
@@ -1351,11 +1374,19 @@ final class WalletViewModel {
         selectedWallet.map { BridgeContext(wallet: $0, network: network, directoryRevision: walletDirectoryRevision, generation: operationGeneration) }
     }
 
-    /// A deposit estimate together with the context it is valid for.
+    /// The context an operation from `wallet` would run in right now, for sheets whose source
+    /// account need not be the selected one (Move assets).
+    func operationContext(for wallet: Wallet) -> BridgeContext {
+        BridgeContext(wallet: wallet, network: network, directoryRevision: walletDirectoryRevision, generation: operationGeneration)
+    }
+
+    /// A deposit or withdrawal estimate together with the context it is valid for.
     struct BridgeEstimate: Sendable {
         let estimate: TransferEstimate
         let context: BridgeContext
         let amount: Decimal
+        /// Etherlink → Tezos; a deposit's estimate is never good for a withdrawal or the other way round.
+        var isWithdrawal = false
     }
 
     func estimateBridgeDeposit(amount: Decimal) async throws -> BridgeEstimate {
@@ -1375,13 +1406,49 @@ final class WalletViewModel {
     func bridgeToEtherlink(amount: Decimal, approved: BridgeEstimate?, passphrase: String?) async throws -> (hash: String, level: Int) {
         guard let wallet = selectedWallet else { throw WalletError.emptyAlias }
         guard let approved, let limits = approved.estimate.limits else { throw WalletError.notEstimated }
-        guard approved.context == bridgeContext else { throw WalletError.contextChanged }
+        guard approved.context == bridgeContext, !approved.isWithdrawal else { throw WalletError.contextChanged }
         guard canBridge else { throw ChainError.noEtherlinkBridge }
         guard amount > 0, Mutez.isValid(Mutez.fromTez(amount)) else { throw SendViewModel.SendError.invalidAmount }
         guard amount == approved.amount else { throw WalletError.contextChanged }
         guard let signer = try signingKey(for: wallet, passphrase: passphrase) else { throw SendViewModel.SendError.noSecretKey }
         let chain = self.chain
         let sent = try await chain.sendEtherlinkDeposit(from: wallet, signer: signer, amount: amount, limits: limits)
+        let level: Int
+        do {
+            level = try await chain.waitForConfirmation(of: sent.hash)
+        } catch where !sent.injected {
+            throw WalletError.outcomeUnknown(sent.hash)
+        }
+        await refreshAfterOperation()
+        return (sent.hash, level)
+    }
+
+    // MARK: Etherlink withdrawals
+
+    /// Whether the selected account can withdraw from Etherlink to Tezos: the Bridge rules and a Layer 2 service.
+    var canWithdrawFromEtherlink: Bool { canBridge && layer2Chain != nil }
+
+    func estimateBridgeWithdrawal(amount: Decimal) async throws -> BridgeEstimate {
+        guard let wallet = selectedWallet, let context = bridgeContext else { throw WalletError.emptyAlias }
+        guard canBridge, let chain = layer2Chain else { throw ChainError.noEtherlinkBridge }
+        guard amount > 0, Mutez.isValid(Mutez.fromTez(amount)) else { throw SendViewModel.SendError.invalidAmount }
+        let estimate = try await chain.estimateEtherlinkWithdrawal(from: wallet, amount: amount)
+        guard bridgeContext == context else { throw WalletError.contextChanged }
+        return BridgeEstimate(estimate: estimate, context: context, amount: amount, isWithdrawal: true)
+    }
+
+    /// Withdraws `amount` tez from the selected account on Etherlink to the same account on
+    /// Tezos with the approved limits (S14), and waits for the Etherlink block. The tez reach
+    /// layer 1 when the rollup's commitment is cemented (about two weeks) and its outbox message
+    /// is executed. Bound to the context the estimate was made in (S31).
+    func bridgeToTezos(amount: Decimal, approved: BridgeEstimate?, passphrase: String?) async throws -> (hash: String, level: Int) {
+        guard let wallet = selectedWallet else { throw WalletError.emptyAlias }
+        guard let approved, approved.isWithdrawal, let limits = approved.estimate.limits else { throw WalletError.notEstimated }
+        guard approved.context == bridgeContext else { throw WalletError.contextChanged }
+        guard canBridge, let chain = layer2Chain else { throw ChainError.noEtherlinkBridge }
+        guard amount > 0, Mutez.isValid(Mutez.fromTez(amount)), amount == approved.amount else { throw WalletError.contextChanged }
+        guard let signer = try signingKey(for: wallet, passphrase: passphrase) else { throw SendViewModel.SendError.noSecretKey }
+        let sent = try await chain.sendEtherlinkWithdrawal(from: wallet, signer: signer, amount: amount, limits: limits)
         let level: Int
         do {
             level = try await chain.waitForConfirmation(of: sent.hash)
@@ -1412,11 +1479,15 @@ final class WalletViewModel {
     /// Links the selected account to its EVM alias: sends the gateway no-op from the account on
     /// the Layer 2 node with the approved `limits` and waits for the rollup block, after which
     /// `etherlinkAliasStatus` reports it linked. The account pays the fee on Etherlink, so it
-    /// needs a little tez there first (the Bridge sheet moves some).
+    /// needs a little tez there first (the Bridge sheet moves some). Refused while the node is
+    /// still on a kernel older than Etherlink 8.0 (`EtherlinkAliasStatus.awaitingUpgrade`).
     func linkToEtherlink(limits: OperationLimits?, passphrase: String?) async throws -> (hash: String, level: Int) {
         guard let wallet = selectedWallet, let chain = layer2Chain else { throw ChainError.noEtherlinkNode }
         guard let limits else { throw WalletError.notEstimated }
         guard wallet.address.isUsableOnEtherlink else { throw SendViewModel.SendError.noSecretKey }
+        // Never link on a kernel older than Etherlink 8.0: it would make the old alias, which
+        // stops being the account's at the upgrade.
+        if try await chain.etherlinkAliasStatus(for: wallet.address) == .awaitingUpgrade { throw ChainError.etherlinkAliasNotUpgraded }
         guard let signer = try signingKey(for: wallet, passphrase: passphrase) else { throw SendViewModel.SendError.noSecretKey }
         let sent = try await chain.sendEtherlinkLink(from: wallet, signer: signer, limits: limits)
         let level: Int
@@ -1549,9 +1620,21 @@ final class WalletViewModel {
 
     func signingKey(for wallet: Wallet, passphrase: String?) throws -> SigningKey? {
         switch wallet.keyKind {
-        case .unencrypted, .encrypted:
+        case .unencrypted:
             guard let secretKey = try softwareSecret(for: wallet) else { return nil }
-            return .secret(secretKey, passphrase: wallet.keyKind == .encrypted ? passphrase : nil, address: wallet.address)
+            return .secret(secretKey, passphrase: nil, address: wallet.address)
+        case .encrypted:
+            guard let secretKey = try softwareSecret(for: wallet) else { return nil }
+            // A typed password wins and, once found to open this key, is remembered; none
+            // typed falls back to a remembered one, for this exact key only.
+            if let typed = passphrase, !typed.isEmpty {
+                rememberIfCorrect(typed, for: wallet, encryptedKey: secretKey)
+                return .secret(secretKey, passphrase: typed, address: wallet.address)
+            }
+            guard let remembered = passphraseCache.passphrase(for: wallet.address, encryptedKey: secretKey) else {
+                return .secret(secretKey, passphrase: passphrase, address: wallet.address)
+            }
+            return .secret(secretKey, passphrase: remembered, address: wallet.address)
         case .ledger:
             guard let key = wallet.ledgerKey else { return nil }
             return .ledger(key, address: wallet.address)
@@ -1563,6 +1646,41 @@ final class WalletViewModel {
             return .remote(signer, publicKey: publicKey)
         case .unknown, .none:
             return nil
+        }
+    }
+
+    // MARK: Remembered passwords (Settings > Passwords)
+
+    /// Whether an operation from `wallet` must ask for its password: an encrypted key with no
+    /// password remembered for it.
+    func needsPassphrase(for wallet: Wallet?) -> Bool {
+        guard let wallet, wallet.keyKind == .encrypted else { return false }
+        return rememberedPassphraseExpiry(for: wallet) == nil
+    }
+
+    /// When the password remembered for `wallet` expires, or `nil` when none is.
+    func rememberedPassphraseExpiry(for wallet: Wallet) -> Date? {
+        _ = passphraseCacheRevision
+        guard wallet.keyKind == .encrypted else { return nil }
+        return passphraseCache.expiry(for: wallet.address)
+    }
+
+    func forgetRememberedPassphrase(for wallet: Wallet) { passphraseCache.forget(wallet.address) }
+
+    /// Wipes every remembered password: the setting changed, the Mac slept or locked, or the
+    /// user asked.
+    func forgetRememberedPassphrases() { passphraseCache.forgetAll() }
+
+    /// Remembers `passphrase` once it is found to open `encryptedKey` (a wrong one is never
+    /// kept), for as long as the setting says when it was typed.
+    private func rememberIfCorrect(_ passphrase: String, for wallet: Wallet, encryptedKey: String) {
+        let minutes = passwordCacheMinutes()
+        guard minutes > 0, passphraseCache.passphrase(for: wallet.address, encryptedKey: encryptedKey) != passphrase else { return }
+        let importer = keyImporter
+        let typedAt = Date()
+        Task { [weak self] in
+            guard (try? await importer.decrypt(secretKey: encryptedKey, passphrase: passphrase)) != nil, let self else { return }
+            self.passphraseCache.store(passphrase, for: wallet.address, encryptedKey: encryptedKey, minutes: minutes, now: typedAt)
         }
     }
 

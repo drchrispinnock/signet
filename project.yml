@@ -11,7 +11,7 @@ packages:
   # appcast named by SUFeedURL in Info.plist; releases are signed by generate_appcast.
   Sparkle:
     url: https://github.com/sparkle-project/Sparkle
-    from: "2.10.0"
+    from: "2.10.1"
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -35,6 +35,10 @@ targets:
       - path: manuscript/110-starting.md
         buildPhase: resources
       - path: manuscript/resources/110
+        type: folder
+        buildPhase: resources
+      # The chapter also shows the Networks sheet from chapter 120's pictures.
+      - path: manuscript/resources/120
         type: folder
         buildPhase: resources
       # The shielded wallet's hashing: optimised in every configuration (44 million hashes per address).
