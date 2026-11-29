@@ -18,6 +18,25 @@ Another example is Tezos. Tezos was designed to address some shortcomings in the
 
 One key thing is that Tezos can be easily upgraded and the set of rules for how the chain runs can be changed easily. The changes are subject to a governance process, where key users of the chain vote on new proposals. Tezos launched in 2018 and has upgraded <!-- MARKUPTAG govtimes-->21<!-- ENDMARKUPTAG --> times.
 
+{id: ID100-introduction_2_What_3}
+## What do People use Blockchains for?
+
+A blockchain can be used to record many things including transactions and proof of ownership. It provides an unalterable record. The most popular uses of blockchains are (not necessarily in order of popularity):
+
+**Store of Value -** some of the established cryptocurrencies, particularly Bitcoin, are regarded by some as a store of value in a similar way that gold is in the finance world. Before investing in cryptocurrencies, please do your own research and get professional advice.
+
+**Trading and Speculation** - users trade cryptocurrencies and derivative products, much in the same way they trade stocks and shares.
+
+**Stablecoins** - A stablecoin is an asset on a blockchain whose value is pegged to another asset. One example is [USDC](https://usdc.com) and on Tezos one example is [USDtez](https://usdtz.com), both valued similarly to the US dollar. Stablecoins can be sent and received using the blockchain rather than using the traditional banking network. 
+
+**Decentralised Finance -** you can lend, borrow, trade on blockchains. On a blockchain there are no middlemen and it is code that enforces any rules. 
+
+**NFTs and artwork -** an NFT (non-fungible token) is a unique digital token representing ownership of an item or asset. These are commonly associated with the digital art world. You can buy digital art including images, music and videos on a blockchain
+
+**Real-World Assets** - an asset doesn't have to be on-chain to record ownership of it. Ownership of real-world assets such as metals or stocks and shares can be recorded too. On Tezos, you can buy, own and trade Uranium, Gold, Nickel, Cobalt, Copper and others at [metals.io](https://metals.io). In this case, 
+
+**Gaming** - a blockchain can be used to store records of achievements in games and also in-game purchases. In fact, some games use a blockchain and the users don't necessarily realise. There are also games where you can connect your wallet and spend funds. We will show an example of this. There are also gambling applications where you can bet your cryptocurrency.
+
 {id: ID100-introduction_2_What_2}
 ## Blockchain Concepts on Tezos
 
@@ -41,40 +60,37 @@ Blockchains need participants that produce the blocks. The block production on T
 
 Each baker is allocated slots to produce blocks. They also *attest* other bakers' blocks to check for validity. A baker connects to the Tezos network using a node, usually one running on the same server. The nodes gather together submitted transactions into a memory pool (called the *mempool*). These can be transactions directly submitted or shared via the gossip network. When it is a baker's turn to produce a block, they pick the operations from the mempool and add them to the block. The other bakers check the block and it is accepted into the blockchain.
 
-Of course, given that this is happening over the whole internet, it's entirely possible that part of the network doesn't see the block straight away. If for some reason a baker cannot submit a block, another baker in the schedule can take over. There are algorithms in place so that the network can resolve which block should be the accepted one. So, it's possible that a block might be replaced with another one and that might mean that a transaction isn't included. 
+Tezos is a *proof of stake* blockchain and bakers connect their wallet to the baking server and *stake* part of their balance as a *security bond*. This is to prevent bad behaviour. If a baker were to bake two different blocks on the same slot, it would split the chain. One of the blocks would have transactions that were not in the other block and vice versa. This behaviour, *double baking*, is punished and the baker loses part or all of their stake. Similar punishments happen if bakers attest two different blocks at a slot.
 
-On the Tezos network, the consensus algorithm (called *Tenderbake)* guarantees that XXX 2 blocks help!
-XXX What is consensus?
+Of course, given that this is happening over the whole internet, it's entirely possible that part of the network doesn't see the block straight away. If for some reason a baker cannot submit a block, another baker in the schedule can take over. There are algorithms in place so that the network can resolve which block should be the accepted one. So, it's possible that a block might be replaced with another one and that might mean that a transaction isn't included. It's also possible that a malicious person tries to 
 
+The system of how the nodes agree on the correct shared history is called the *consensus* algorithm. It is used to choose the baking schedule, how blocks are accepted and validated and when a block counts as permanent. Tezos currently used the Tenderbake consensus algorithm. Bakers are selected to propose the blocks. The more stake a baker has the more blocks it is selected to bake. The other bakers attest the block. If two thirds of the bakers and attestations representing more than two thirds of the total network stake XXX. A block becomes *final* after two further blocks are baked. Currently on Tezos, a block is created approximately every <!-- MARKUPTAG blocktime-->6<!-- ENDMARKUPTAG -->seconds which means we have a finality of <!-- MARKUPTAG finality-->12<!-- ENDMARKUPTAG --> seconds.
 
 To summarise, the blockchain is a distributed ledger containing all the transactions. The nodes keep a live online copy of the blockchain. Applications and users submit transactions to the nodes. The bakers add new blocks to the blockchain including new transactions and check other blocks baked by other bakers.
-
-{id: ID100-introduction_2_What_3}
-## What do people use blockchains for?
-
-- Store of value
-- Defi
-- Speculation
-- NFT and artwork
-- Gaming 
 
 {id: ID100-introduction_2_What}
 ## Wallets
 
+Blockchains use *public key cryptography* for signing transactions. In a public key cryptography system, one has a *secret key* and a *public key*. These are mathematical objects - in some signing schemes, they are just numbers. The secret key is kept secret by its owner and the public key can be given to anyone. The secret key is used to cryptographically sign a transaction and the public key can be used to validate the signature. Similarly, a public key can be used to encrypt some data that only the secret key can decrypt, but encryption is not usually used in this way on blockchains.
 
-public key crypto here.
+The term "wallet" is a bit confusing for beginners because cryptocurrency wallets do not store cryptocurrency. What a wallet stores is one or more *secret keys.* In fact, usually a wallet is used to generate the keys in the first place. Sometimes a wallet stores a seed that is used to create other secret keys. An account on a blockchain is determined by a secret key and the public key is used to derive the address of the account.  If someone else gets access to a secret key, they have complete control of the account.
 
+A cryptocurrency wallet can just be a simple application to manage accounts and to send and receive cryptocurrency. But it can be much more. A wallet should be the user's primary interface to the chain. Signet is a wallet designed specifically for the Tezos blockchain. Here are some of the things that you can do with it (don't worry if you don't understand the concepts, we will cover them later in the book):
 
+- Create new accounts on Tezos
+- Import, export and make recovery sheets for them
+- View your balances, assets and NFTs on chain
+- Buy Tezos coins from selected providers
+- Send Tezos coins to other accounts
+- View your transactions
+- Delegate your coins to a baker
+- Stake and unstake your Tezos coins
+- Operate a multi-signature account
+- Connect to decentralised applications (e.g. to buy NFTs)
+- Manage a baking key
+- Use Signet on the test networks and get test Tezos coins
 
-
-
-
-
-
-
-
-
-Signet is a wallet.
+When building features into Signet, the aim has been to make it the user's primary interface to the Tezos blockchain.
 <!--
 {id: networks-material_1_Tezos}
 # Tezos Protocols and Networks
