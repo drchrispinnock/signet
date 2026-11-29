@@ -162,7 +162,7 @@ It turns out that it is and we can click the button to reserve it:
 
 ![](170/td-yes.png)
 
-Click `Reserve`. The site will ask me to connect my wallet. Follow the instructions, use `Show More`, then `Show QR Code`, then `Beacon`. Copy the code and paste it into the dApps dialogue in Signet.
+Click `Register`. The site will ask me to connect my wallet. Follow the instructions, use `Show More`, then `Show QR Code`, then `Beacon`. Copy the code and paste it into the dApps dialogue in Signet.
 
 ![](170/td-request.png)
 
