@@ -13,7 +13,7 @@ Sapling support offers anonymous transactions and has been a feature on Tezos fo
 
 **Better Etherlink/Tezos X support**
 
-At the moment, we support `tz1,2,3` addresses on the layer 2. These can be mapped to an EVM alias and Signet already supports this. At some point in the future it will be possible to use this address EVM dApps and contracts. We also need to be able to connect to dApps using EVM addresses, which means adding WalletConnect support and solving some other problems too. Generally, EVM accounts need to be treated as first-class citizens.
+At the moment, we support `tz1,2,3` addresses on the layer 2. These can be mapped to an EVM alias and Signet already supports this. At some point in the future it will be possible to use this address with EVM dApps and smart contracts. We also need to be able to connect to dApps using EVM addresses, which means adding WalletConnect support and solving some other problems too. Generally, EVM accounts need to be treated as first-class citizens.
 
 **Swapping and obtaining other tokens**
 
