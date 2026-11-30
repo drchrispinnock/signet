@@ -434,10 +434,9 @@ struct Network: Hashable, Identifiable, Sendable {
         explorerURL: URL(string: "https://ushuaianet.tzkt.io")!,
         expectedChainID: "NetXpX8WSZkAZZA"
     )
-    /// A second Ushuaia test network, separate from Ushuaianet (its own chain), added 27 November
-    /// 2026 ahead of its launch. Nothing was published for it then, so the hosts follow
-    /// teztnets.com's and TzKT's naming for a network of this name, and the chain id is not
-    /// pinned yet: pin it (and correct any host) once the network is live.
+    /// A second Ushuaia test network, separate from Ushuaianet (its own chain, launched 27
+    /// November 2026). RPC and faucet as teztnets.json lists them (30 November 2026); it lists
+    /// no indexer yet, so the TzKT hosts follow TzKT's naming and answer once TzKT runs one.
     static let ushuaia2net = Network(
         name: "Ushuaia2net",
         chain: "ushuaia2net",
@@ -445,7 +444,8 @@ struct Network: Hashable, Identifiable, Sendable {
         tezosDomainsURL: nil,
         tzktURL: URL(string: "https://api.ushuaia2net.tzkt.io")!,
         faucetURL: URL(string: "https://faucet.ushuaia2net.teztnets.com")!,
-        explorerURL: URL(string: "https://ushuaia2net.tzkt.io")!
+        explorerURL: URL(string: "https://ushuaia2net.tzkt.io")!,
+        expectedChainID: "NetXau5Yq8KtHFk"
     )
 
     /// Weeklynet restarts every Wednesday from tezos/tezos master and its hosts carry the launch

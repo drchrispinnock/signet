@@ -712,7 +712,7 @@ automatic download is off by default. The updater is not started under the test 
   naming another chain than the pinned one is red. `evaluate` is pure for tests.
   **Chain identity (S12).** Long-lived networks pin `Network.expectedChainID` (mainnet
   `NetXdQprcVkpaWU`, Shadownet `NetXsqzbfFenSTS`, Bakingnet `NetXvNVUNbWHxGt`, Ushuaianet
-  `NetXpX8WSZkAZZA`; Weeklynet, Quantumnet and Custom pin nothing); before any estimate or signing
+  `NetXpX8WSZkAZZA`, Ushuaia2net `NetXau5Yq8KtHFk`; Weeklynet, Quantumnet and Custom pin nothing); before any estimate or signing
   `TaquitoChainService.verifyChain` and the dApp prepare/execute calls ask the node for
   `/chains/main/chain_id` through the bridge's `assertChain` and refuse a node serving another
   chain. The Networks sheet asks a newly typed node (layer 1 or Layer 2) the same question
@@ -1106,7 +1106,7 @@ automatic download is off by default. The updater is not started under the test 
 - Networks live in `Network.swift` (`Network.all` is what Settings offers). Ghostnet was retired in
   2026; Shadownet is the long-running public testnet and the bridge tests use it. Weeklynet
   restarts every Wednesday and its hosts carry the launch date, so `Network.weeklynet` builds the
-  URL from the most recent Wednesday (UTC). The protocol-proposal testnet is listed under its own name (`Network.ushuaianet`, chain id pinned) rather than teztnets.com's "currentnet" alias, because TzKT names its instance after the protocol (api.ushuaianet.tzkt.io) and the alias has no indexer; replace the entry when the next proposal's network appears. `Network.ushuaia2net` (Ushuaia2net, added 27 November 2026 for 0.9.21) is a second, separate Ushuaia network kept beside it; its hosts were guessed from the naming convention before launch (`rpc.`/`faucet.ushuaia2net.teztnets.com`, `api.ushuaia2net.tzkt.io`) and its chain id is not pinned yet. Shadownet, Bakingnet and Ushuaianet link to their tzkt.io explorers.
+  URL from the most recent Wednesday (UTC). The protocol-proposal testnet is listed under its own name (`Network.ushuaianet`, chain id pinned) rather than teztnets.com's "currentnet" alias, because TzKT names its instance after the protocol (api.ushuaianet.tzkt.io) and the alias has no indexer; replace the entry when the next proposal's network appears. `Network.ushuaia2net` (Ushuaia2net, released in 0.9.21) is a second, separate Ushuaia network kept beside it, chain id `NetXau5Yq8KtHFk` pinned; RPC and faucet are teztnets.json's, and the TzKT hosts (`api.ushuaia2net.tzkt.io`) follow the naming convention, since on 30 November 2026 no indexer existed yet. Shadownet, Bakingnet and Ushuaianet link to their tzkt.io explorers.
   Each `Network` has a `defaultRPCURL` and the `rpcURL`
   in use: the Networks sheet (`NetworksSheet`, "Networks…" in the burger and Operations menus
   and at the foot of the network badge, `isPresentingNetworks`) shows the network as a dropdown
