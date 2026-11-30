@@ -125,6 +125,7 @@ struct WalletHomeView: View {
             if let wallet = model.selectedWallet {
                 HStack(alignment: .top) {
                     WalletIdentityView(model: model, wallet: wallet)
+                        .layoutPriority(1)
                     Spacer()
                     NetworkBadgeMenu(model: model)
                     AppMenuButton(model: model)

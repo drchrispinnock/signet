@@ -21,9 +21,13 @@ struct WalletIdentityView: View {
             // room and they wrapped into a column. (Not in the menu's label either: AppKit draws
             // that label and drops backgrounds and overlays.)
             HStack(spacing: 6) {
+                // Never wrap: in a narrow window the column shrank and the address broke
+                // across two lines with a hyphen.
                 Text(wallet.address.shortened())
                     .font(.body.monospaced())
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .fixedSize()
                     .help(wallet.address.value)
                 Button(action: copyAddress) {
                     Image(systemName: copied ? "checkmark" : "doc.on.doc")
@@ -45,6 +49,9 @@ struct WalletIdentityView: View {
                 Text(domain)
                     .font(.callout)
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .help(domain)
             }
         }
     }
