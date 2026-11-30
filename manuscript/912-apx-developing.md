@@ -1,9 +1,10 @@
 {id: ID005-Preface_1_AI}
 # Developing Signet
-
 <!--
 Before we start, I want to tell you a story about AI application development. As I'm typing this, Signet has been in development for just over a month. I'm going to tell you how I developed it. You can skip over this if you like. I'm going to use a lot of terms, which you might not understand. What I want you to take away is this: it's incredibly easy to get an application written using AI tools, provided you know what you want and you can describe it.
 -->
+
+*This section was written in early November 2026. I've kept it as is because it tells a story about AI application development. The features described are correct for the early November timeframe.*
 
 I want to tell you a story about AI application development. As I'm typing this, Signet has been in development for just over a month. I'm going to tell you how I developed it. You can skip over this if you like. I'm going to use a lot of terms, which you might not understand. What I want you to take away is this: it's incredibly easy to get an application written using AI tools, provided you know what you want and you can describe it.
 
@@ -123,7 +124,7 @@ Version 0.9.13 was the first version where the Mac, Windows and Linux versions h
 
 Signet has been developed solely by AI and the source code hasn't been reviewed by humans. Does this matter? Maybe. I might get a human audit done in the future.
 
-I finished the first draft of this book in November 2026 - not long after I started the project. I wanted to tell you this story because it is an example of the new AI world we live in. You can build an application on your computer rapidly using Claude or Codex or other tools. You need to be as prescriptive as possible. Tell the AI tool what you want. Draw it pictures. Tell it what you don't like and tell it what you do like. Eventually you'll get the application you need.
+I wanted to tell you this story because it is an example of the new AI world we live in. You can build an application on your computer rapidly using Claude or Codex or other tools. You need to be as prescriptive as possible. Tell the AI tool what you want. Draw it pictures. Tell it what you don't like and tell it what you do like. Eventually you'll get the application you need.
 
 I'm typing this text into [Markup](https://github.com/drchrispinnock/markup), a Markdown editor that I got Claude to write. It has a formatted view and a Markdown view - you can write in both. It handles images, formatting, hyperlinks, tables, citations and crosslinks. It is the editor I've always needed. And Claude wrote it in hours.
 

@@ -25,7 +25,7 @@ In the Signers section, I drop down on Add account and add Alice (although I don
 
 ![](180/multisig.png)
 
-Each of the signers must have revealed their public key on the network (e.g. by doing a transaction), otherwise Signet will not let you create the multisig account.
+Each of the signers must have revealed their public key on the network (e.g. by doing a transaction), otherwise you'll have to use their public key rather than their key hash when creating the multisig account.
 
 Then I set the required number of signatures to 3 with the arrows. This means that I need 3 signatures to sign transactions on the multisig account.
 
