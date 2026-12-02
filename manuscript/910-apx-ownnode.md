@@ -111,7 +111,7 @@ $ octez-node config init --network=mainnet \
 	--allow-all-rpc="0.0.0.0:8732"
 ```
 
-This will set up a node that you can do everything with. This is fine if you are running a node on a private home network where you control all the devices, but if it will be directly on the internet or a shared network, you should protect it with a firewall or consider removing the `--allow-all-rpc` which allows operations that might cause your node to use a lot of resources.
+This will set up a node that you can do everything with. This is fine if you are running a node on a private home network where you control all the devices, but if it will be directly on the internet or a shared network, you should protect it with a firewall. The `--allow-all-rpc` clause allows all operations, including memory intensive ones so it should not be used on nodes directly on the Internet. You can remove it, but it might stop some operations working in Signet. You can find out more about tuning the node in the Octez Documentation <!-- MARKUPBIBTAG ef706e1c -->[5]<!-- ENDMARKUPBIBTAG --> or in <!-- MARKUPBIBTAG 4efd851c -->[6]<!-- ENDMARKUPBIBTAG -->.
 
 As with the method for the Mac above, you can import a backup called a snapshot.
 

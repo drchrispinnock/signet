@@ -3,7 +3,7 @@ SEC|Tezos
 1d054870|L. M. Goodman, *[Tezos: A Self-Amending Crypto-Ledger White Paper](https://tezos.com/whitepaper.pdf)*, 2014.
 [Tezos website](https://tezos.com)
 [Tezos, Wikipedia entry](https://en.wikipedia.org/wiki/Tezos)
-[Octez](https://octez.tezos.com), the reference implementation of the Tezos blockchain.
+ef706e1c|[Octez](https://octez.tezos.com), the reference implementation of the Tezos blockchain.
 4efd851c|Chris Pinnock, *[Running Tezos Infrastructure](https://leanpub.com/tezosinfra)*, Leanpub, in preparation.
 9ac4bf2d|Chris Pinnock, [Quick Start Guide for Impatient Tezos Bakers](https://chrispinnock.com/tezos/quickstart/).
 6d7f2a11|Chris Pinnock, [Running Octez at boot on Macs](https://chrispinnock.com/2026/07/03/launchctl.html).
