@@ -9,10 +9,10 @@ extension Network {
 }
 
 struct EtherlinkNetworkTests {
-    @Test func layerTwoIsOffByDefaultAndShippedForMainnetAndShadownet() {
-        #expect(!Network.mainnet.hasL2 && Network.mainnet.l2RPCURL?.host() == "michelson.etherlink.mainnet.octez.io")
-        #expect(!Network.shadownet.hasL2 && Network.shadownet.l2RPCURL?.host() == "michelson.etherlink.shadownet.octez.io")
-        #expect(Network.mainnet.l2On.hasL2 && Network.mainnet.l2On.isUsingDefaultL2Node && Network.mainnet.l2On != Network.mainnet)
+    @Test func layerTwoIsOnByDefaultAndShippedForMainnetAndShadownet() {
+        #expect(Network.mainnet.hasL2 && Network.mainnet.l2RPCURL?.host() == "michelson.etherlink.mainnet.octez.io")
+        #expect(Network.shadownet.hasL2 && Network.shadownet.l2RPCURL?.host() == "michelson.etherlink.shadownet.octez.io")
+        #expect(Network.mainnet.l2On.hasL2 && Network.mainnet.l2On.isUsingDefaultL2Node && Network.mainnet.l2On == Network.mainnet)
         #expect(Network.mainnet.expectedL2ChainID == "NetXohUVN5QWR4f" && Network.shadownet.expectedL2ChainID == "NetXtLrzvQDobza")
         for network in [Network.bakingnet, .ushuaianet, .quantumnet, .custom] {
             #expect(!network.l2Enabled && network.l2RPCURL == nil && !network.hasL2, "\(network.name)")
@@ -20,13 +20,13 @@ struct EtherlinkNetworkTests {
         // Switched on without a node is not usable yet; off with a node keeps the node for later.
         let on = Network.bakingnet.usingL2(enabled: true, node: nil)
         #expect(on.l2Enabled && !on.hasL2)
-        let off = Network.mainnet.l2On.usingL2(enabled: false, node: Network.mainnet.l2RPCURL)
-        #expect(!off.hasL2 && off.isUsingDefaultL2Node && off == Network.mainnet)
+        let off = Network.mainnet.usingL2(enabled: false, node: Network.mainnet.l2RPCURL)
+        #expect(!off.hasL2 && off.isUsingDefaultL2Node && off != Network.mainnet)
     }
 
     @Test func theLayer2NetworkIsTheMichelsonInterfaceWithItsOwnIndexer() throws {
-        #expect(Network.shadownet.layer2 == nil)   // off by default
-        let l2 = try #require(Network.shadownet.l2On.layer2)
+        #expect(Network.shadownet.usingL2(enabled: false, node: Network.shadownet.l2RPCURL).layer2 == nil)
+        let l2 = try #require(Network.shadownet.layer2)   // on by default
         #expect(l2.rpcURL == Network.shadownet.l2RPCURL && l2.expectedChainID == "NetXtLrzvQDobza" && l2.layerNumber == 2)
         #expect(l2.tzktURL?.host() == "api.shadownet.etherlink.tzkt.io" && l2.explorerURL(operation: "ooX")?.absoluteString == "https://shadownet.etherlink.tzkt.io/ooX")
         #expect(l2.layer2 == nil && !l2.hasL2 && !l2.isMainnet)
@@ -63,19 +63,19 @@ struct EtherlinkSettingsTests {
     @Test func etherlinkChoicesAreKeptPerNetworkAndSurviveNodeChanges() {
         let state = InMemoryAppStateStore()
         let model = WalletViewModel(wallets: WalletViewModel.sampleWallets, chain: MockChainService(), stateStore: state)
-        #expect(model.network.name == "Mainnet" && !model.isL2Enabled(for: .mainnet) && !model.network.hasL2)
+        #expect(model.network.name == "Mainnet" && model.isL2Enabled(for: .mainnet) && model.network.hasL2)
 
-        // On, on the network in use: applied at once and saved because it differs from the default.
+        // Off, on the network in use: applied at once and saved because it differs from the default.
+        model.setL2Enabled(false, for: .mainnet)
+        #expect(!model.network.hasL2 && !model.isL2Enabled(for: .mainnet))
+        #expect(state.load().l2Enabled == ["Mainnet": false] && state.load().l2NodeURLs == nil)
         model.setL2Enabled(true, for: .mainnet)
-        #expect(model.network.hasL2 && model.network.isUsingDefaultL2Node && model.isL2Enabled(for: .mainnet))
-        #expect(state.load().l2Enabled == ["Mainnet": true] && state.load().l2NodeURLs == nil)
+        #expect(model.network.hasL2 && model.network.isUsingDefaultL2Node && state.load().l2Enabled == nil)
         // Changing the layer 1 node keeps the Etherlink choice.
         #expect(model.setNode("rpc.example.org"))
         #expect(model.network.hasL2 && model.network.rpcURL.host() == "rpc.example.org")
         model.useDefaultNode()
         #expect(model.network.hasL2)
-        model.setL2Enabled(false, for: .mainnet)
-        #expect(!model.network.hasL2 && state.load().l2Enabled == nil)
 
         // Another network, without switching: on needs a node before it counts.
         model.setL2Enabled(true, for: .bakingnet)
@@ -88,11 +88,31 @@ struct EtherlinkSettingsTests {
         model.useDefaultL2Node(for: .bakingnet)
         #expect(model.network.l2Enabled && !model.network.hasL2 && state.load().l2NodeURLs == nil)
 
-        // A fresh model over the same state resolves the same choices.
-        model.setL2Enabled(true, for: .mainnet)
+        // A fresh model over the same state resolves the same choices; Mainnet turned off stays off.
+        model.setL2Enabled(false, for: .mainnet)
         let again = WalletViewModel(wallets: WalletViewModel.sampleWallets, chain: MockChainService(), stateStore: state)
-        #expect(again.network.name == "Bakingnet" && again.isL2Enabled(for: .bakingnet) && again.isL2Enabled(for: .mainnet))
-        #expect(again.l2NodeURL(for: .mainnet) == Network.mainnet.l2DefaultRPCURL && !again.isL2Enabled(for: .shadownet))
+        #expect(again.network.name == "Bakingnet" && again.isL2Enabled(for: .bakingnet) && !again.isL2Enabled(for: .mainnet))
+        #expect(again.l2NodeURL(for: .mainnet) == Network.mainnet.l2DefaultRPCURL && again.isL2Enabled(for: .shadownet))
+    }
+
+    @Test func layer2IsTurnedOnOnceForMainnetAndShadownet() {
+        // A user who turned Layer 2 off under 0.9 or 0.9.1 has "off" saved for it.
+        var old = AppState()
+        old.l2Enabled = ["Mainnet": false, "Shadownet": false, "Bakingnet": true, "Shadownet (Previewnet)": false]
+        let state = InMemoryAppStateStore(old)
+        let model = WalletViewModel(wallets: WalletViewModel.sampleWallets, chain: MockChainService(), stateStore: state)
+        #expect(model.isL2Enabled(for: .mainnet) && model.isL2Enabled(for: .shadownet) && model.network.hasL2)
+        #expect(model.isL2Enabled(for: .bakingnet) && !model.isL2Enabled(for: .shadownetPreviewnet), "other networks keep their choice")
+        #expect(state.load().l2Enabled == ["Bakingnet": true, "Shadownet (Previewnet)": false] && state.load().layer2TurnedOnByDefault == true)
+
+        // Once only: turned off again, it stays off on the next launch.
+        model.setL2Enabled(false, for: .mainnet)
+        let again = WalletViewModel(wallets: WalletViewModel.sampleWallets, chain: MockChainService(), stateStore: state)
+        #expect(!again.isL2Enabled(for: .mainnet) && again.isL2Enabled(for: .shadownet))
+        var marked = AppState()
+        marked.layer2TurnedOnByDefault = true
+        marked.l2Enabled = ["Shadownet": false]
+        #expect(!marked.turnLayer2OnOnce() && marked.l2Enabled == ["Shadownet": false])
     }
 }
 
@@ -339,17 +359,17 @@ struct AppStateNetworkTests {
         var state = AppState()
         state.remember(.shadownet)
         #expect(state == AppState(), "a network on its defaults leaves every map nil")
-        #expect(state.resolved(.shadownet) == .shadownet && !state.resolved(.mainnet).l2Enabled)
+        #expect(state.resolved(.shadownet) == .shadownet && state.resolved(.mainnet).l2Enabled)
     }
 
     @Test func customChoicesRoundTripSparsely() throws {
         let node = try #require(URL(string: "https://node.example.org"))
         let l2 = try #require(URL(string: "https://l2.example.org"))
         let explorer = try #require(URL(string: "https://explorer.example.org"))
-        let custom = Network.shadownet.usingNode(node).usingL2(enabled: true, node: l2).usingShielded(enabled: true).using(explorer, for: .explorer).using(nil, for: .faucet)
+        let custom = Network.shadownet.usingNode(node).usingL2(enabled: false, node: l2).usingShielded(enabled: true).using(explorer, for: .explorer).using(nil, for: .faucet)
         var state = AppState()
         state.remember(custom)
-        #expect(state.nodeURLs == ["Shadownet": node.absoluteString] && state.l2NodeURLs == ["Shadownet": l2.absoluteString] && state.l2Enabled == ["Shadownet": true])
+        #expect(state.nodeURLs == ["Shadownet": node.absoluteString] && state.l2NodeURLs == ["Shadownet": l2.absoluteString] && state.l2Enabled == ["Shadownet": false])
         #expect(state.shieldedEnabled == ["Shadownet": true])
         // TzEL items: the shipped ones overlaid with what was saved; the shipped text or nil drops an entry; junk is ignored.
         state.setShieldedField("http://rollup.example.org:8932", for: .rollupNode, of: .shadownet)
@@ -379,7 +399,7 @@ struct AppStateNetworkTests {
         state.shieldedSettings = nil
         #expect(state.serviceURLs == ["Shadownet": ["explorer": explorer.absoluteString, "faucet": ""]], "only what differs, and \"\" for off")
         let back = state.resolved(.shadownet)
-        #expect(back == custom && back.rpcURL == node && back.hasL2 && back.l2RPCURL == l2 && back.explorerURL == explorer && back.faucetURL == nil)
+        #expect(back == custom && back.rpcURL == node && !back.hasL2 && back.l2RPCURL == l2 && back.explorerURL == explorer && back.faucetURL == nil)
         #expect(back.shieldedEnabled && !state.resolved(.mainnet).shieldedEnabled)
         #expect(state.resolved(.mainnet) == .mainnet, "another network is untouched")
         // Back to the defaults: the maps empty out to nil again.
@@ -387,13 +407,13 @@ struct AppStateNetworkTests {
         #expect(state == AppState())
     }
 
-    @Test func savedTextThatIsNotAURLIsIgnoredAndLayer2StaysOff() throws {
+    @Test func savedTextThatIsNotAURLIsIgnoredAndLayer2StaysAsShipped() throws {
         var state = AppState()
         state.nodeURLs = ["Shadownet": "not a url"]
         state.l2NodeURLs = ["Shadownet": "::nope::"]
         state.serviceURLs = ["Shadownet": ["tzkt": "nor this", "explorer": ""]]
         let back = state.resolved(.shadownet)
-        #expect(back.rpcURL == Network.shadownet.defaultRPCURL && !back.l2Enabled && back.l2RPCURL == Network.shadownet.l2DefaultRPCURL)
+        #expect(back.rpcURL == Network.shadownet.defaultRPCURL && back.l2Enabled && back.l2RPCURL == Network.shadownet.l2DefaultRPCURL)
         #expect(back.tzktURL == Network.shadownet.defaultTzKTURL && back.explorerURL == nil)
     }
 }
@@ -403,6 +423,7 @@ struct NetworkLinkSettingsTests {
     @Test func inactiveNodeEditsPreserveUnrelatedSavedOverrides() {
         var original = AppState()
         original.l2Enabled = ["Shadownet": false]
+        original.layer2TurnedOnByDefault = true
         original.shieldedEnabled = ["Shadownet": true]
         original.l2NodeURLs = ["Shadownet": "invalid saved L2 text"]
         original.serviceURLs = ["Shadownet": ["tzkt": "invalid saved service text", "explorer": "", "future-service": "preserve me"]]
@@ -484,7 +505,7 @@ struct ShieldedSwitchTests {
 
         // The network in use: applied at once, and the saved node, Layer 2 and links are untouched.
         model.setShieldedEnabled(true, for: .mainnet)
-        #expect(model.network.shieldedEnabled && model.network.rpcURL == Network.mainnet.defaultRPCURL && !model.network.l2Enabled)
+        #expect(model.network.shieldedEnabled && model.network.rpcURL == Network.mainnet.defaultRPCURL && model.network.l2Enabled)
         #expect(state.load().shieldedEnabled == ["Shadownet": true, "Mainnet": true] && state.load().nodeURLs == nil && state.load().l2Enabled == nil)
 
         // Relaunch over the same state: the choice comes back; off clears it.
@@ -697,7 +718,7 @@ struct EtherlinkHistoryTests {
         #expect(layer2.dappType == nil && previewnet.dappType == nil)
         #expect(layer2.l2Name == "Previewnet")
         // Etherlink keeps its own name.
-        #expect(Network.shadownet.l2Name == "Etherlink" && !Network.shadownet.l2Enabled)
+        #expect(Network.shadownet.l2Name == "Etherlink" && Network.shadownet.l2Enabled)
     }
 
     @Test func previewnetsLayer2IsSavedOnlyWhenTurnedOff() {
@@ -708,13 +729,15 @@ struct EtherlinkHistoryTests {
         state.remember(Network.shadownetPreviewnet.usingL2(enabled: false, node: Network.shadownetPreviewnet.l2DefaultRPCURL))
         #expect(state.l2Enabled == ["Shadownet (Previewnet)": false])
         #expect(!state.resolved(.shadownetPreviewnet).l2Enabled)
-        // Shadownet's own switch is unchanged: off, saved only when on.
-        #expect(!state.resolved(.shadownet).l2Enabled)
+        // Shadownet's own switch is unchanged: on, saved only when off.
+        #expect(state.resolved(.shadownet).l2Enabled)
     }
 
     @Test @MainActor func previewnetIsOfferedOnlyWithShadownetsLayer2On() {
         let model = WalletViewModel(wallets: WalletViewModel.sampleWallets, chain: MockChainService())
         let name = Network.shadownetPreviewnet.name
+        #expect(model.offeredNetworks.contains { $0.name == name })   // Shadownet's Layer 2 is on by default
+        model.setL2Enabled(false, for: .shadownet)
         #expect(!model.offeredNetworks.contains { $0.name == name })
         model.setL2Enabled(true, for: .shadownet)
         #expect(model.offeredNetworks.contains { $0.name == name })

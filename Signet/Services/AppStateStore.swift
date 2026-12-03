@@ -7,8 +7,8 @@ struct AppState: Codable, Equatable, Sendable {
     var networkName: String?
     /// Custom RPC nodes by network name, for networks where the user replaced the default.
     var nodeURLs: [String: String]?
-    /// Etherlink on or off by network name, only where the user changed it from the default
-    /// (on where we ship an Etherlink endpoint, off elsewhere).
+    /// Layer 2 on or off by network name, only where the user changed it from the default
+    /// (`Network.l2EnabledByDefault`: on for Mainnet, Shadownet and Previewnet, off elsewhere).
     var l2Enabled: [String: Bool]?
     /// Etherlink RPC nodes by network name, where the user replaced (or supplied) one.
     var l2NodeURLs: [String: String]?
@@ -26,11 +26,14 @@ struct AppState: Codable, Equatable, Sendable {
     /// The voting-rights contract is kept here too, under `votingRightsKey`; empty means "the
     /// one the governance contracts name".
     var etherlinkGovernance: [String: [String: String]]?
+    /// Set once Layer 2 has been switched on for the networks where it became the default
+    /// (0.9.23); see `turnLayer2OnOnce()`.
+    var layer2TurnedOnByDefault: Bool?
 }
 
 extension AppState {
     /// `base` with everything saved for it applied: its node, its Layer 2 switch and node, and
-    /// its links. Saved text that is not a URL is ignored; Layer 2 is as the network ships it (off, but for Previewnet) unless saved otherwise.
+    /// its links. Saved text that is not a URL is ignored; Layer 2 is as the network ships it (on for Mainnet, Shadownet and Previewnet) unless saved otherwise.
     func resolved(_ base: Network) -> Network {
         var network = base
         if let saved = nodeURLs?[base.name], let url = Network.nodeURL(from: saved) { network = network.usingNode(url) }
@@ -68,6 +71,23 @@ extension AppState {
 
     static let votingRightsKey = "voting"
 
+    /// Networks whose Layer 2 became on by default in 0.9.23.
+    static let layer2OnByDefault = ["Mainnet", "Shadownet"]
+
+    /// Once only: Layer 2 was on by default in 0.9 and 0.9.1, off from 0.9.2, and on again for
+    /// Mainnet and Shadownet from 0.9.23, so a saved "off" for them (from any of those versions)
+    /// is dropped and Layer 2 comes on. The marker keeps it from happening again, so a user who
+    /// turns Layer 2 off afterwards keeps it off. Returns whether anything changed (to be saved).
+    mutating func turnLayer2OnOnce() -> Bool {
+        guard layer2TurnedOnByDefault != true else { return false }
+        layer2TurnedOnByDefault = true
+        if var flags = l2Enabled {
+            for name in Self.layer2OnByDefault where flags[name] == false { flags[name] = nil }
+            l2Enabled = flags.isEmpty ? nil : flags
+        }
+        return true
+    }
+
     /// Records `net`'s node, Layer 2 choices and links, each only where it differs from the
     /// defaults, so the maps stay sparse and `nil` when nothing is custom.
     mutating func remember(_ net: Network) {
@@ -84,7 +104,7 @@ extension AppState {
         nodeURLs = nodes.isEmpty ? nil : nodes
     }
 
-    /// Etherlink is off by default everywhere, with our endpoint where we ship one.
+    /// Layer 2 is saved only where it differs from the network's default, as is its node.
     mutating func rememberL2(of net: Network) {
         var nodes = l2NodeURLs ?? [:]
         nodes[net.name] = net.isUsingDefaultL2Node ? nil : net.l2RPCURL?.absoluteString

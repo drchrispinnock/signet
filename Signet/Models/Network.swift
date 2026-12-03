@@ -135,7 +135,7 @@ struct Network: Hashable, Identifiable, Sendable {
         self.expectedChainID = expectedChainID
         self.l2DefaultRPCURL = l2RPCURL
         self.l2RPCURL = l2RPCURL
-        self.l2Enabled = l2EnabledByDefault   // off until the user turns Layer 2 on in the Networks sheet, except where the network is its Layer 2
+        self.l2Enabled = l2EnabledByDefault   // on for Mainnet, Shadownet and Previewnet; elsewhere off until the user turns Layer 2 on in the Networks sheet
         self.shieldedEnabled = false
         self.expectedL2ChainID = expectedL2ChainID
         self.l2BridgeHelper = l2BridgeHelper.map(Address.init)
@@ -357,7 +357,8 @@ struct Network: Hashable, Identifiable, Sendable {
         // The contracts of the Ganesha update (May 2026); the earlier ones still answer but count for nothing.
         etherlinkGovernance: [.slow: "KT1AXRU3wLc87WNhLhVGrgqDGubLACUMUgPb", .fast: "KT19oUVQPnVLuUBYXrBVd46WJnNAMpqkKSwo"],
         // What both governance contracts name as their delegation_contract (November 2026).
-        etherlinkVotingContract: "KT1Ut6kfrTV9tK967tDYgQPMvy9t578iN7iH"
+        etherlinkVotingContract: "KT1Ut6kfrTV9tK967tDYgQPMvy9t578iN7iH",
+        l2EnabledByDefault: true
     )
     static let shadownet = Network(
         name: "Shadownet",
@@ -375,6 +376,7 @@ struct Network: Hashable, Identifiable, Sendable {
         l2Rollup: "sr19fMYrr5C4qqvQqQrDSjtP31GcrWjodzvg",
         l2TzKTURL: URL(string: "https://api.shadownet.etherlink.tzkt.io")!,
         l2ExplorerURL: URL(string: "https://shadownet.etherlink.tzkt.io")!,
+        l2EnabledByDefault: true,
         shieldedAvailable: true,
         shielded: .shadownet
     )

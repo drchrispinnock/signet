@@ -5,7 +5,7 @@ import Testing
 /// The Etherlink bridge (0.9.1): where it is offered and how a deposit is carried out.
 struct BridgeNetworkTests {
     @Test func shippedNetworksKnowTheirBridgeOthersDoNot() {
-        #expect(!Network.mainnet.canDepositToL2)   // Layer 2 is off by default
+        #expect(Network.mainnet.canDepositToL2)   // Layer 2 is on by default
         #expect(Network.mainnet.l2On.canDepositToL2 && Network.mainnet.l2BridgeHelper?.value == "KT1Wj8SUGmnEPFqyahHAcjcNQwe6YGhEXJb5" && Network.mainnet.l2Rollup == "sr1Ghq66tYK9y3r8CC1Tf8i8m5nxh8nTvZEf")
         #expect(Network.shadownet.l2On.canDepositToL2 && Network.shadownet.l2BridgeHelper?.value == "KT19aBsSWvWtvEkbiqReJnD8UzQMWcD8SHUD" && Network.shadownet.l2Rollup == "sr19fMYrr5C4qqvQqQrDSjtP31GcrWjodzvg")
         // A user-supplied Layer 2 node brings no bridge with it.
@@ -23,9 +23,7 @@ struct BridgeModelTests {
 
     @Test func bridgeIsOfferedOnlyWhereItCanWork() {
         let model = WalletViewModel(wallets: WalletViewModel.sampleWallets + [Self.tz4, Self.watch], chain: MockChainService())
-        #expect(model.network.name == "Mainnet" && !model.canBridge)             // Layer 2 off by default
-        model.setL2Enabled(true, for: .mainnet)
-        #expect(model.canBridge)                                                  // tz1 we can sign for
+        #expect(model.network.name == "Mainnet" && model.canBridge)              // Layer 2 on by default; tz1 we can sign for
         model.select(WalletViewModel.sampleWallets[1])
         #expect(model.canBridge)                                                  // tz2, encrypted: password at confirm time
         model.select(Self.tz4)

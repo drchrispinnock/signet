@@ -10,7 +10,7 @@ struct EtherlinkGovernanceTests {
         #expect(Network.mainnet.defaultEtherlinkGovernance[.fast]?.value == "KT19oUVQPnVLuUBYXrBVd46WJnNAMpqkKSwo")
         #expect(Network.mainnet.etherlinkGovernance == Network.mainnet.defaultEtherlinkGovernance)
         // Shown only with Layer 2 on, and never where no contract is set.
-        #expect(!Network.mainnet.canGovernEtherlink && Network.mainnet.l2On.canGovernEtherlink)
+        #expect(Network.mainnet.canGovernEtherlink && !Network.mainnet.usingL2(enabled: false, node: Network.mainnet.l2RPCURL).canGovernEtherlink)
         #expect(Network.mainnet.l2On.etherlinkGovernanceProcesses == [.slow, .fast])
         for network in [Network.shadownet, .bakingnet, .ushuaianet, .quantumnet, .custom] {
             #expect(network.etherlinkGovernance.isEmpty && !network.l2On.canGovernEtherlink, Comment(rawValue: network.name))
