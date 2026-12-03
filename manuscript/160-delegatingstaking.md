@@ -1,7 +1,7 @@
 {id: delegating}
 # Delegating and Staking
 
-Since Tezos launched, account holders have been able to *delegate* their tez to a baker. By doing this, the extra coins contribute to the baker's power on the network. They get more baking opportunities and more power in the governance process. Sometimes a baker will pay a small reward to the account holder in return for delegating their tez. A baker that does this is called a *public baker*. All delegation reward payments are handled off chain and at the baker's discretion.
+Since Tezos launched, account holders have been able to *delegate* their tez to a baker. By doing this, the extra coins contribute to the baker's power on the network. They get more baking opportunities and more power in the governance process. Sometimes a baker will pay a small reward to the account holder in return for delegating their tez. A baker that does this is called a *public baker*. Delegation rewards are paid at the baker’s discretion, normally through transactions sent by the baker; the protocol does not distribute them automatically.
 
 In 2024, account *staking* was added as a feature to Tezos in the Paris protocol update. A baker has always had a stake on the network, usually 10% of the total balance including the delegators. But after this change, a baker can stake more than 10% and normal account holders can stake too. Their stake contributes to the baker's security bond. The baker sets a fee as a parameter and the account holders automatically receive rewards on the network.
 
@@ -26,13 +26,11 @@ Choosing a baker is a matter of personal preference. We've tried to make the pro
 
 The delegation information shown here is information that the bakers have submitted themselves. Bakers set their staking parameters on-chain, so the staking information is read from there.
 
-A public baker is a baker that has declared itself public by telling TzKT. There is practically no difference on-chain between a public baker and a "private" one. The list tells you if the baker is active in the governance process and how they voted. It tells you what delegation fee they take and the rough APY your funds will receive if you delegate with them. For example, TezOasis takes a fee of 4% and your delegated coins are likely to earn an APY of 2.21%.
+A public baker offers baking services to other holders. The public-baker list shown here contains information submitted to TzKT. There is practically no difference on-chain between a public baker and a "private" one. The list tells you if the baker is active in the governance process and how they voted. It tells you what delegation fee they take and the rough APY your funds will receive if you delegate with them. For example, TezOasis takes a fee of 4% and your delegated coins are likely to earn an APY of 2.21%.
 
 Clicking on the TezOasis link takes me to their account page in TzKT where there are details to contact them. They have 965k tez capacity, so they are a possibility to delegate to. Also, if you click the `SCHEDULE` tab you will be able to see their performance. On the day I wrote this, TezOasis's performance was very good - they had a few network misses but this is perfectly normal. TezOasis was also offering staking and passes on all of the reward to the staker (they have a 0% fee). On the day we checked this, it was expected that staked funds would grow at 6.9% APY. TezOasis had less staking capacity at 126k tez but still enough for us to consider them.
 
 You can also delegate to any baker - it doesn't have to be public. But the baker might not pay you delegation rewards. To see if they will accept staking, go to their page on TzKT and look on the left panel. There are two items: 1. The Staking Fee - tells you how much the baker takes from a staking reward and 2. The Limit of Staking over Baking - this is the amount of stake that the baker can accept as a multiple of its own stake. If the Limit of Staking over Baking is 0, they don't accept staking. If the Staking Fee is 100%, they don't pay staking rewards.
-
-There are some bakers, such as the Tezos Foundation, that accept staking for their own fund purposes but don't pay rewards. This is to encourage the community to stake with community bakers and not them.
 
 When choosing a baker you should be looking for a baker that is:
 

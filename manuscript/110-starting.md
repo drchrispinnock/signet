@@ -145,7 +145,7 @@ Alternatively if you have a recovery phrase, you can use the Recovery phrase tab
 
 If your key is already set up on a Ledger with the Tezos Wallet application installed, you can use the key with Signet. Plug the Ledger in and run the Tezos Wallet application, then use the `Connect a Ledger` option. You can also connect to a remote signer but this is an advanced topic and we don't cover it in detail in this book.
 
-If you have a QR code representing your account, you can use the `Import from QR code` method to restore your key. Signet can print a recovery sheet of your account details and you can use this to restore the account. This option can also be used to add other people's addresses to Signet or pair with the [Airgap Vault](https://airgap.it) key-store.
+If you have a QR code representing your account, you can use the `Import from QR code` method to restore your key. Signet can print a recovery sheet of your account details and you can use this to restore the account. This option can also be used to add other people's addresses to Signet or pair with the [AirGap Vault](https://airgap.it) key-store.
 
 Finally, if you happen to have used the command-line wallet `octez-client`, Signet will detect its wallet directory and offer you the option to import it. This option does not appear if the directory is not detected. As it happens, Signet's wallet directory is compatible with `octez-client`'s.
 

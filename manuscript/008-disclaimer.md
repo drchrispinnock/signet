@@ -3,7 +3,7 @@
 
 This is a book about a cryptocurrency wallet called Signet. The software is provided with absolutely no warranty. At the time of writing, it's still under development.
 
-In the book, we talk about buying Tezos coins (tez) and NFTs, and swapping tokens. The activities are shown for educational purposes. Do not take anything written in this book as investment advice.
+In the book, we talk about buying tez (the native token of Tezos), buying NFTs and swapping tokens. The activities are shown for educational purposes. Do not take anything written in this book as investment advice.
 
 Cryptocurrencies and blockchains are decentralised - there is no bank to help you. If you lose your secret keys, you lose access to your funds. If someone else gets hold of your secret keys, they can take your funds and assets. It's important that you back up your keys regularly as nobody can help you if you lose them.
 

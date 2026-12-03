@@ -10,7 +10,7 @@ When we started Signet, we created an account using the `tz1` key type. This is 
 
 ![](150/keytypes.png)
 
-For most purposes, you can choose any key type. The `tz4` type was added recently and is good for baking, but it can still be used for normal accounts. The `tz5` type is new and is quantum resistant. It doesn't work on *Mainnet* yet but will soon.
+For most purposes, you can choose any key type. The `tz4` type was added recently and is good for baking, but it can still be used for normal accounts. The `tz5` type is new and is quantum resistant. It doesn't work on *Mainnet* yet but is likely to be included in a future protocol proposal.
 
 During account creation, you can choose to protect the key with a password. This encrypts the key before it is stored on disk. You need to supply the password every time you want to use the key. This adds a layer of protection on the key, but choose your password carefully. If someone gets hold of the encrypted string, they could use a password cracker to decrypt the key. Using a complex password is best practice.
 
