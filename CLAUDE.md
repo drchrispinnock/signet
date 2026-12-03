@@ -836,8 +836,11 @@ automatic download is off by default. The updater is not started under the test 
   RPC, where tz1, tz2 and tz3 keys are used directly (tz4 and tz5 are not accepted by the
   rollup yet). `Network.l2DefaultRPCURL` ships the endpoint for Mainnet
   (`michelson.etherlink.mainnet.octez.io`, chain `NetXohUVN5QWR4f`) and Shadownet
-  (`michelson.etherlink.shadownet.octez.io`, chain `NetXtLrzvQDobza`); `l2Enabled` is off by
-  default everywhere (the user turns it on per network), and `l2RPCURL` is the node in use. The Networks sheet has "Enable Layer 2"
+  (`michelson.etherlink.shadownet.octez.io`, chain `NetXtLrzvQDobza`); `l2Enabled` is on by
+  default for Mainnet, Shadownet and Previewnet (`l2EnabledByDefault`; 0.9.23) and off elsewhere,
+  and `l2RPCURL` is the node in use. Layer 2 was on by default in 0.9 and 0.9.1 and off from
+  0.9.2, so `AppState.turnLayer2OnOnce` drops a saved "off" for Mainnet and Shadownet once, on
+  the first launch of 0.9.23, and records `layer2TurnedOnByDefault` so a later "off" sticks. The Networks sheet has "Enable Layer 2"
   and a "Layer 2 Michelson node" field per network (same URL policy as the layer 1 node; the
   word Etherlink is kept for the dashboard row only),
   saved in `AppState.l2Enabled` / `l2NodeURLs` only where they differ from the defaults.

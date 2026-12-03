@@ -734,7 +734,8 @@ final class WalletViewModel {
         self.walletDirectory = directory
         self.directorySettings = directorySettings
         self.storeFactory = storeFactory
-        let state = stateStore.load()
+        var state = stateStore.load()
+        if state.turnLayer2OnOnce() { try? stateStore.save(state) }
         self.stateStore = stateStore
         self.state = state
         let network = state.resolved(Network.named(state.networkName) ?? .mainnet)
@@ -873,6 +874,7 @@ final class WalletViewModel {
         stateStore = stores.state
         walletDirectory = directory
         state = stateStore.load()
+        if state.turnLayer2OnOnce() { persistState() }
         proposalStore = FileMultisigProposalStore(directory: directory)
         multisigProposals = proposalStore.load()
 
