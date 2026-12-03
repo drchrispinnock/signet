@@ -44,6 +44,7 @@
 		258B228FB6E654342B3331EB /* ProofOfPossessionSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19FF4835DC33D95B99532F4E /* ProofOfPossessionSheet.swift */; };
 		2642CCC0385340DBDBB000C6 /* IPFS.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D4B9106C1A9902CED9500D0 /* IPFS.swift */; };
 		28011E6E2D2AB44E824900D1 /* BakingSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A212889342C7C573BC835EB1 /* BakingSheet.swift */; };
+		2850CA4BE4DA5518E768360B /* 120 in Resources */ = {isa = PBXBuildFile; fileRef = F0055F362ADCC28269463E1E /* 120 */; };
 		297795808F6473E66D33DC6E /* KeyImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E5C8A611C21731B24C6BE2F /* KeyImporter.swift */; };
 		2CDB61B2D4F95E3501C8B605 /* PassphraseCacheTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2455C033CF7D0514A4294C2E /* PassphraseCacheTests.swift */; };
 		2D5D776B43B99FBC7D9DC68E /* CreateMultisigSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = D88E3C67501524EFC2417151 /* CreateMultisigSheet.swift */; };
@@ -115,7 +116,6 @@
 		7B96FA319FEEBEDB31EDBAE1 /* TezosClientStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A237F56680C24625B031AEF /* TezosClientStoreTests.swift */; };
 		7C90079CDB99B2DB05EEBE1F /* AuditRepairTests2.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57DC4188ACD1FC6FAAE20501 /* AuditRepairTests2.swift */; };
 		7D1916A237F8E0214E0915DF /* AirGap.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9BF71F22E905A057186AD9F /* AirGap.swift */; };
-		7D81EF9CB3DAC0490951ABFA /* 110 in Resources */ = {isa = PBXBuildFile; fileRef = 9F6530BBFCB128F6CACB0E18 /* 110 */; };
 		7E50AA94FD93517E66818B1B /* TestHostIsolationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4339A580A4088A3D82710DAF /* TestHostIsolationTests.swift */; };
 		7F077A5907D72A9379B6A1AD /* DAppPairingLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E5E2324BFDBC6E3F5919159 /* DAppPairingLink.swift */; };
 		87EF0C514614D59FEC8B90B8 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = EC49F06EDD571F1736674E8F /* Sparkle */; };
@@ -166,6 +166,7 @@
 		B5BE1D0DD354B4A0DE1911F9 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9682C459E924F07DEF53FC3 /* Theme.swift */; };
 		B6F6D9203A13C13BCEF86EEA /* BridgeSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC4C9564242D0121528FCBA7 /* BridgeSheet.swift */; };
 		B8AC048520810D1A15C24AC9 /* DomainsTabTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A04241607A50B6B10366EF0 /* DomainsTabTests.swift */; };
+		BA4A28F4A717578E777DE7C4 /* 110 in Resources */ = {isa = PBXBuildFile; fileRef = 4F38402997E484C9777E90F1 /* 110 */; };
 		BB762E536DA58062274B723C /* TaquitoChainService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DEA4BC564C40603E442A7FA /* TaquitoChainService.swift */; };
 		BDFA98421807A07BCED1DAA8 /* TaquitoBridgeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 728CF120E10F18FF3D27E655 /* TaquitoBridgeTests.swift */; };
 		BEBA52C6B05825C81E3B0223 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = DC8A76F85DE0CC08F85782C0 /* Assets.xcassets */; };
@@ -179,7 +180,6 @@
 		C3AEE7B758748C0997C2FFDD /* Base58.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8F7142388FBD9770414F6F0 /* Base58.swift */; };
 		C4D72615EE6CDE9929FCAEA6 /* Transfer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 059BEFFF9819257E3E6DE356 /* Transfer.swift */; };
 		C554628F4F7B7E5337626F3B /* BuyWebViewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17A5D3A61994CA0F42AB7C64 /* BuyWebViewTests.swift */; };
-		C5A0C5000D23E8D5A3A7F449 /* 110-starting.md in Resources */ = {isa = PBXBuildFile; fileRef = BF3B7F2C305D39353F92E4FF /* 110-starting.md */; };
 		C93F2C006B5507539EE27B72 /* AccountNotOnChainView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A08240C17DFA7DF7CFF28B46 /* AccountNotOnChainView.swift */; };
 		C94B8B23BB3A0B92843414C5 /* AccountAvatarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B7EAC88691E2C2CC72CA41F /* AccountAvatarView.swift */; };
 		CAACE4F7F93B951CEBA5DC00 /* AddAddressSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BD932CF4FDC70FD16F70AD4 /* AddAddressSheet.swift */; };
@@ -230,7 +230,7 @@
 		FBAD05C8952CFBDAE7CA9B9C /* ActivityTabsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA67AEB7C1F32578A7CBF62E /* ActivityTabsView.swift */; };
 		FCD773F3D301A0DD69BD99EC /* Credits.rtf in Resources */ = {isa = PBXBuildFile; fileRef = C3A48078F3336DCF0514ED8D /* Credits.rtf */; };
 		FDCC5A239632D223F09CE02A /* WalletHeaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E66B745B7CB13559CE63D231 /* WalletHeaderView.swift */; };
-		FEE18C973AAFAF6C958737A7 /* 120 in Resources */ = {isa = PBXBuildFile; fileRef = BAE303476EB49CA4E79F7013 /* 120 */; };
+		FE500D245B8A2BB68AEF110F /* 110-starting.md in Resources */ = {isa = PBXBuildFile; fileRef = 5D530375B49C6AC790AA597F /* 110-starting.md */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -310,6 +310,7 @@
 		4D71F7B751EAD0CCE916B84E /* RenameWalletSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RenameWalletSheet.swift; sourceTree = "<group>"; };
 		4E10999773090115B0585AAE /* WalletDirectorySettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalletDirectorySettings.swift; sourceTree = "<group>"; };
 		4E5E2324BFDBC6E3F5919159 /* DAppPairingLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DAppPairingLink.swift; sourceTree = "<group>"; };
+		4F38402997E484C9777E90F1 /* 110 */ = {isa = PBXFileReference; lastKnownFileType = folder; name = 110; path = Signet/Resources/GettingStarted/110; sourceTree = SOURCE_ROOT; };
 		4F69782E8214F5E7A8AFD15F /* Profiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Profiles.swift; sourceTree = "<group>"; };
 		4FC5EC72CF05A4295B4E4DA2 /* DAppStartupTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DAppStartupTests.swift; sourceTree = "<group>"; };
 		4FED3AF0774BAE18B7179808 /* QRScanTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRScanTests.swift; sourceTree = "<group>"; };
@@ -329,6 +330,7 @@
 		5AC9386B2C2BD2D795CADA7B /* ShieldedService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShieldedService.swift; sourceTree = "<group>"; };
 		5BD932CF4FDC70FD16F70AD4 /* AddAddressSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddAddressSheet.swift; sourceTree = "<group>"; };
 		5C368DB40E25AA303DD76D49 /* ImageLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageLoader.swift; sourceTree = "<group>"; };
+		5D530375B49C6AC790AA597F /* 110-starting.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = "110-starting.md"; sourceTree = "<group>"; };
 		5DC50BA0743BD7F6C02007F2 /* PrivateFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivateFile.swift; sourceTree = "<group>"; };
 		5FC9EC06EA2E130C77234325 /* TokenListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TokenListView.swift; sourceTree = "<group>"; };
 		5FDC0BA7147DF838014CACF0 /* TezosDomainsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TezosDomainsService.swift; sourceTree = "<group>"; };
@@ -391,7 +393,6 @@
 		9BB43BB3B884C40E4BF7D28D /* TezosTransaction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TezosTransaction.swift; sourceTree = "<group>"; };
 		9D92E408AA735F5B85CE3C3D /* RemoteSigner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteSigner.swift; sourceTree = "<group>"; };
 		9DE59C3B2980EB51F7EBA4CD /* UpdaterService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdaterService.swift; sourceTree = "<group>"; };
-		9F6530BBFCB128F6CACB0E18 /* 110 */ = {isa = PBXFileReference; lastKnownFileType = folder; name = 110; path = manuscript/resources/110; sourceTree = SOURCE_ROOT; };
 		9FA311716161FC9F3CDA4E11 /* WalletLockMeasurementTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalletLockMeasurementTests.swift; sourceTree = "<group>"; };
 		A00D9FA8FA790B44780BF4BA /* BuySheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuySheet.swift; sourceTree = "<group>"; };
 		A08240C17DFA7DF7CFF28B46 /* AccountNotOnChainView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountNotOnChainView.swift; sourceTree = "<group>"; };
@@ -412,12 +413,10 @@
 		B7C91E197F985BCEF1138D6E /* RememberKeySheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RememberKeySheet.swift; sourceTree = "<group>"; };
 		B83A465432E9E915B374F22E /* Wallet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Wallet.swift; sourceTree = "<group>"; };
 		B8B591F4ED8860E9761BCAEC /* WalletStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalletStore.swift; sourceTree = "<group>"; };
-		BAE303476EB49CA4E79F7013 /* 120 */ = {isa = PBXFileReference; lastKnownFileType = folder; name = 120; path = manuscript/resources/120; sourceTree = SOURCE_ROOT; };
 		BBD13470629CB6326F0858BB /* BridgeConsoleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BridgeConsoleTests.swift; sourceTree = "<group>"; };
 		BCD68E3A641F1820CC655574 /* TezosDomainsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TezosDomainsTests.swift; sourceTree = "<group>"; };
 		BD1B6A6DC8AFF2F3D709B277 /* ConnectLedgerSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectLedgerSheet.swift; sourceTree = "<group>"; };
 		BE63980D21D8BB51234CA56F /* Layer2Branding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Layer2Branding.swift; sourceTree = "<group>"; };
-		BF3B7F2C305D39353F92E4FF /* 110-starting.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = "110-starting.md"; sourceTree = "<group>"; };
 		BFC7070B3A5754283DA58F7D /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		C010E1B71F572FFBE46D1233 /* ChainService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChainService.swift; sourceTree = "<group>"; };
 		C3A48078F3336DCF0514ED8D /* Credits.rtf */ = {isa = PBXFileReference; lastKnownFileType = text.rtf; path = Credits.rtf; sourceTree = "<group>"; };
@@ -457,6 +456,7 @@
 		E9BF71F22E905A057186AD9F /* AirGap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AirGap.swift; sourceTree = "<group>"; };
 		EDA703181376C3F34F32E32C /* WalletViewModel+Domains.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WalletViewModel+Domains.swift"; sourceTree = "<group>"; };
 		EEF0AB14B65D2F2992D0B4B3 /* BuyWebView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuyWebView.swift; sourceTree = "<group>"; };
+		F0055F362ADCC28269463E1E /* 120 */ = {isa = PBXFileReference; lastKnownFileType = folder; name = 120; path = Signet/Resources/GettingStarted/120; sourceTree = SOURCE_ROOT; };
 		F13F6EF9356E3F5DA0AA03F5 /* NetworkBadgeMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkBadgeMenu.swift; sourceTree = "<group>"; };
 		F14BE215CE24A40FB22C3584 /* TaquitoBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaquitoBridge.swift; sourceTree = "<group>"; };
 		F2277C3A0121B9095EB1B35C /* TransferNFTSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransferNFTSheet.swift; sourceTree = "<group>"; };
@@ -555,6 +555,16 @@
 			path = Views;
 			sourceTree = "<group>";
 		};
+		167B41F49C7F3363AEC16F8D /* GettingStarted */ = {
+			isa = PBXGroup;
+			children = (
+				4F38402997E484C9777E90F1 /* 110 */,
+				5D530375B49C6AC790AA597F /* 110-starting.md */,
+				F0055F362ADCC28269463E1E /* 120 */,
+			);
+			path = GettingStarted;
+			sourceTree = "<group>";
+		};
 		1CFDE713252FD3D3FD5C800A /* Models */ = {
 			isa = PBXGroup;
 			children = (
@@ -589,19 +599,9 @@
 			path = Models;
 			sourceTree = "<group>";
 		};
-		23EF036EC4BFE91429D1FEAB /* resources */ = {
-			isa = PBXGroup;
-			children = (
-				9F6530BBFCB128F6CACB0E18 /* 110 */,
-				BAE303476EB49CA4E79F7013 /* 120 */,
-			);
-			path = resources;
-			sourceTree = "<group>";
-		};
 		34E38B8CD3E85C79D0DDE13D = {
 			isa = PBXGroup;
 			children = (
-				F9C1D561B9D63D430404D69F /* manuscript */,
 				BA857D8DBB8898C281739BD6 /* Signet */,
 				50021F037ECE27D2FB40FF16 /* SignetTests */,
 				F2367709A2DDF62BDA536E06 /* Products */,
@@ -689,6 +689,7 @@
 				C3A48078F3336DCF0514ED8D /* Credits.rtf */,
 				FC442CD0DFDAD1EAF81FE3B8 /* taquito-bridge.js */,
 				1215AD142745D76B5C97441C /* tzel-shadownet-producer.json */,
+				167B41F49C7F3363AEC16F8D /* GettingStarted */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -793,15 +794,6 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
-		F9C1D561B9D63D430404D69F /* manuscript */ = {
-			isa = PBXGroup;
-			children = (
-				BF3B7F2C305D39353F92E4FF /* 110-starting.md */,
-				23EF036EC4BFE91429D1FEAB /* resources */,
-			);
-			path = manuscript;
-			sourceTree = "<group>";
-		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -889,9 +881,9 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				7D81EF9CB3DAC0490951ABFA /* 110 in Resources */,
-				C5A0C5000D23E8D5A3A7F449 /* 110-starting.md in Resources */,
-				FEE18C973AAFAF6C958737A7 /* 120 in Resources */,
+				BA4A28F4A717578E777DE7C4 /* 110 in Resources */,
+				FE500D245B8A2BB68AEF110F /* 110-starting.md in Resources */,
+				2850CA4BE4DA5518E768360B /* 120 in Resources */,
 				BEBA52C6B05825C81E3B0223 /* Assets.xcassets in Resources */,
 				FCD773F3D301A0DD69BD99EC /* Credits.rtf in Resources */,
 				F0231794744CC54F6F39B989 /* taquito-bridge.js in Resources */,
