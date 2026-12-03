@@ -14,7 +14,7 @@ struct EtherlinkNetworkTests {
         #expect(!Network.shadownet.hasL2 && Network.shadownet.l2RPCURL?.host() == "michelson.etherlink.shadownet.octez.io")
         #expect(Network.mainnet.l2On.hasL2 && Network.mainnet.l2On.isUsingDefaultL2Node && Network.mainnet.l2On != Network.mainnet)
         #expect(Network.mainnet.expectedL2ChainID == "NetXohUVN5QWR4f" && Network.shadownet.expectedL2ChainID == "NetXtLrzvQDobza")
-        for network in [Network.bakingnet, .ushuaianet, .ushuaia2net, .quantumnet, .custom] {
+        for network in [Network.bakingnet, .ushuaianet, .quantumnet, .custom] {
             #expect(!network.l2Enabled && network.l2RPCURL == nil && !network.hasL2, "\(network.name)")
         }
         // Switched on without a node is not usable yet; off with a node keeps the node for later.
