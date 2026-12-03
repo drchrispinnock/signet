@@ -57,7 +57,7 @@ struct TokenTransferTests {
     @Test @MainActor func onlyTokensWithAnExactBalanceOnASigningAccountOfferTransfer() throws {
         let store = InMemoryWalletStore()
         try store.add(WalletViewModel.sampleWallets[0], secretKey: "edskX")
-        let model = WalletViewModel(wallets: [WalletViewModel.sampleWallets[0]], chain: MockChainService(), walletStore: store)
+        let model = WalletViewModel(wallets: [WalletViewModel.sampleWallets[0]], chain: MockChainService(), walletStore: store).layer2Off()
         var token = AssetBalance(id: "\(Self.fa2):0", kind: .token(contract: Self.fa2, tokenId: "0"), name: "GINE", symbol: "GINE", amount: 1, standard: "fa2")
         #expect(!model.canTransferToken(token))
         token.rawAmount = "1000000"; token.decimals = 6

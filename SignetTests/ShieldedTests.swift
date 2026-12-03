@@ -603,7 +603,7 @@ struct ShieldFlowTests {
         let store = InMemoryShieldedWalletStore(wallets: [WalletViewModel.sampleWallets[0].address.value: wallet])
         let keys = InMemoryWalletStore()
         try keys.add(WalletViewModel.sampleWallets[0], secretKey: "edskSAMPLE")
-        let model = WalletViewModel(wallets: WalletViewModel.sampleWallets, chain: MockChainService(), walletStore: keys, shieldedStoreFactory: { _, _ in store }, shieldedRollupFactory: { _ in Down() })
+        let model = WalletViewModel(wallets: WalletViewModel.sampleWallets, chain: MockChainService(), walletStore: keys, shieldedStoreFactory: { _, _ in store }, shieldedRollupFactory: { _ in Down() }).layer2Off()
         await model.refresh()
         #expect(model.assets.map(\.id) == ["tez"], "off by default")
         model.setShieldedEnabled(true, for: .shadownet)

@@ -140,6 +140,7 @@
 		9803D0FE2D7A0F808A4F2DED /* LedgerSessions.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB2F8374A48C3D15B41A0E14 /* LedgerSessions.swift */; };
 		9891BF967B4AE747AC6DEBCF /* TezosDomainsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FDC0BA7147DF838014CACF0 /* TezosDomainsService.swift */; };
 		98CA8BD06801D00E1E259F42 /* ImageLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C368DB40E25AA303DD76D49 /* ImageLoader.swift */; };
+		99DAA83894CCBE1CD2D5E49E /* TestLayer2Off.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0D1D831E377E60801F35F92 /* TestLayer2Off.swift */; };
 		9A50DF0C91F302D787DAC298 /* ShieldSettingsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1386A6C986042437122AE94 /* ShieldSettingsSheet.swift */; };
 		9C76914707853D3D3BF484BF /* NetworkBadgeMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = F13F6EF9356E3F5DA0AA03F5 /* NetworkBadgeMenu.swift */; };
 		9D02BBA44BF0655F9D191FC8 /* tzel-shadownet-producer.json in Resources */ = {isa = PBXBuildFile; fileRef = 1215AD142745D76B5C97441C /* tzel-shadownet-producer.json */; };
@@ -403,6 +404,7 @@
 		A8F7142388FBD9770414F6F0 /* Base58.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Base58.swift; sourceTree = "<group>"; };
 		AB50A0A29E240FA235C9FE67 /* Signet-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Signet-Bridging-Header.h"; sourceTree = "<group>"; };
 		ADC69668A535E699142B2FC8 /* ExportKeySheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExportKeySheet.swift; sourceTree = "<group>"; };
+		B0D1D831E377E60801F35F92 /* TestLayer2Off.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestLayer2Off.swift; sourceTree = "<group>"; };
 		B5E264E393D7C759C2774CF1 /* WalletViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalletViewModel.swift; sourceTree = "<group>"; };
 		B608852FCC414F389A5B28DD /* ShieldedTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShieldedTests.swift; sourceTree = "<group>"; };
 		B6235684DA80D41E648F46CE /* MoveAssetsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoveAssetsTests.swift; sourceTree = "<group>"; };
@@ -665,6 +667,7 @@
 				76F6224B138E3946294DCF2F /* StakingTests.swift */,
 				728CF120E10F18FF3D27E655 /* TaquitoBridgeTests.swift */,
 				4339A580A4088A3D82710DAF /* TestHostIsolationTests.swift */,
+				B0D1D831E377E60801F35F92 /* TestLayer2Off.swift */,
 				615D6FE8AD0414A111187FBF /* TezBalanceTests.swift */,
 				12061334BC624B52CD710148 /* TezClientStoreDirectoryTests.swift */,
 				3A237F56680C24625B031AEF /* TezosClientStoreTests.swift */,
@@ -1137,6 +1140,7 @@
 				CEA73B444F784FD76B29360A /* StakingTests.swift in Sources */,
 				BDFA98421807A07BCED1DAA8 /* TaquitoBridgeTests.swift in Sources */,
 				7E50AA94FD93517E66818B1B /* TestHostIsolationTests.swift in Sources */,
+				99DAA83894CCBE1CD2D5E49E /* TestLayer2Off.swift in Sources */,
 				4F54FA31553D267CCB65ED14 /* TezBalanceTests.swift in Sources */,
 				D64977C485264CB70239E5A6 /* TezClientStoreDirectoryTests.swift in Sources */,
 				7B96FA319FEEBEDB31EDBAE1 /* TezosClientStoreTests.swift in Sources */,

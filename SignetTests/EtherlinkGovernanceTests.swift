@@ -113,7 +113,7 @@ struct EtherlinkGovernanceTests {
 
     @Test @MainActor func theEtherlinkTabNeedsLayer2AndABakerOrVotingKey() async throws {
         // The sample account is Captain Stake's voting key in the mock, but not a baker.
-        let model = WalletViewModel(wallets: WalletViewModel.sampleWallets, chain: MockChainService(), stateStore: InMemoryAppStateStore())
+        let model = WalletViewModel(wallets: WalletViewModel.sampleWallets, chain: MockChainService(), stateStore: InMemoryAppStateStore()).layer2Off()
         await model.refresh()
         #expect(!model.canGovern && !model.canGovernEtherlink && model.etherlinkVotesFor.isEmpty)   // Layer 2 off: nothing is asked
         model.setL2Enabled(true, for: .mainnet)

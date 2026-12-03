@@ -70,7 +70,7 @@ struct PortfolioStateTests {
             }
         }
         let chain = Flaky()
-        let model = WalletViewModel(wallets: [Wallet(alias: "A", address: Address("tz1VSUr8wwNhLAzempoch5d6hLRiTh8Cjcjb"), keyKind: .unencrypted)], chain: chain)
+        let model = WalletViewModel(wallets: [Wallet(alias: "A", address: Address("tz1VSUr8wwNhLAzempoch5d6hLRiTh8Cjcjb"), keyKind: .unencrypted)], chain: chain).layer2Off()
         await model.refresh()
         #expect(model.tokens.map(\.symbol) == ["TOK"])
         #expect(model.portfolioState == .partial(fetched: 1000))

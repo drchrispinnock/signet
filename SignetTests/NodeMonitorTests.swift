@@ -59,7 +59,7 @@ struct NodeMonitorTests {
         await monitor.checkNow()
         #expect(monitor.status.light == .green && monitor.status.level == 7)
 
-        monitor.network = .mainnet   // off by default
+        monitor.network = Network.mainnet.usingL2(enabled: false, node: Network.mainnet.l2RPCURL)
         #expect(monitor.endpoint == nil)
         await monitor.checkNow()
         #expect(monitor.status == .unknown)

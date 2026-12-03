@@ -81,9 +81,9 @@ struct NFTOperationTests {
         let store = InMemoryWalletStore()
         let wallet = Wallet(alias: "Main", address: Address("tz1VSUr8wwNhLAzempoch5d6hLRiTh8Cjcjb"), keyKind: .unencrypted)
         try store.add(wallet, secretKey: "edskX")
-        let model = WalletViewModel(chain: MockChainService(), walletStore: store, stateStore: InMemoryAppStateStore())
+        let model = WalletViewModel(chain: MockChainService(), walletStore: store, stateStore: InMemoryAppStateStore()).layer2Off()
         #expect(model.selectedWallet?.address == wallet.address)
-        #expect(model.canTransferTokens(on: 1) && !model.canTransferTokens(on: 2))   // Layer 2 is off by default
+        #expect(model.canTransferTokens(on: 1) && !model.canTransferTokens(on: 2))   // Layer 2 off
         let request = TokenTransferRequest(to: Self.them, transfers: [TokenTransfer(contract: Self.a, tokenId: "7", amount: "1"), TokenTransfer(contract: Self.b, tokenId: "1", amount: "2")])
         let approved = try await model.estimateTokenTransfer(request, on: 1)
         #expect(approved.estimate.limits.operations.count == 2 && approved.estimate.total == approved.estimate.fee + approved.estimate.burn)

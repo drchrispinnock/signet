@@ -123,9 +123,9 @@ struct EtherlinkRowTests {
     private func etherlinkRow(_ model: WalletViewModel) -> AssetBalance? { model.assets.first { $0.kind == .etherlink } }
 
     @Test func rowFollowsTheNetworkSettingAndTheKeyKind() async {
-        let model = WalletViewModel(wallets: WalletViewModel.sampleWallets + [Self.tz4], chain: MockChainService())
+        let model = WalletViewModel(wallets: WalletViewModel.sampleWallets + [Self.tz4], chain: MockChainService()).layer2Off()
         await model.refresh()
-        #expect(model.assets.map(\.id) == ["tez"])          // Layer 2 is off by default
+        #expect(model.assets.map(\.id) == ["tez"])          // Layer 2 off
         model.setL2Enabled(true, for: .mainnet)
         await model.refresh()
         #expect(model.assets.map(\.id) == ["tez", "etherlink"])
@@ -236,7 +236,7 @@ struct EtherlinkAliasTests {
         let store = InMemoryWalletStore()
         try store.add(WalletViewModel.sampleWallets[0], secretKey: "edskSAMPLE")
         try store.add(WalletViewModel.sampleWallets[1], secretKey: "edeskSAMPLE")
-        let model = WalletViewModel(wallets: WalletViewModel.sampleWallets, chain: MockChainService(), walletStore: store)
+        let model = WalletViewModel(wallets: WalletViewModel.sampleWallets, chain: MockChainService(), walletStore: store).layer2Off()
         MockChainService.linkedAliases = []
         let me = WalletViewModel.sampleWallets[0]
         let alias = EtherlinkAlias.address(for: me.address)
@@ -537,7 +537,7 @@ struct ShieldedSwitchTests {
 @MainActor
 struct ShieldedRowTests {
     @Test func rowFollowsTheSwitchAndSitsUnderEtherlink() async {
-        let model = WalletViewModel(wallets: WalletViewModel.sampleWallets, chain: MockChainService())
+        let model = WalletViewModel(wallets: WalletViewModel.sampleWallets, chain: MockChainService()).layer2Off()
         await model.refresh()
         #expect(model.assets.map(\.id) == ["tez"])
 
@@ -626,7 +626,7 @@ struct EtherlinkHistoryTests {
     }
 
     @Test func etherlinkRowsJoinTheListOnlyWhileLayer2IsOn() async {
-        let model = WalletViewModel(wallets: [Self.me, Self.tz4], chainFactory: { TwoLayers(network: $0) })
+        let model = WalletViewModel(wallets: [Self.me, Self.tz4], chainFactory: { TwoLayers(network: $0) }).layer2Off()
         await model.refresh()
         #expect(model.transactions.map(\.hash) == ["ooL1"])
 
