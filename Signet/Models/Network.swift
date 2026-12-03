@@ -434,19 +434,6 @@ struct Network: Hashable, Identifiable, Sendable {
         explorerURL: URL(string: "https://ushuaianet.tzkt.io")!,
         expectedChainID: "NetXpX8WSZkAZZA"
     )
-    /// A second Ushuaia test network, separate from Ushuaianet (its own chain, launched 27
-    /// November 2026). RPC and faucet as teztnets.json lists them (30 November 2026); it lists
-    /// no indexer yet, so the TzKT hosts follow TzKT's naming and answer once TzKT runs one.
-    static let ushuaia2net = Network(
-        name: "Ushuaia2net",
-        chain: "ushuaia2net",
-        rpcURL: URL(string: "https://rpc.ushuaia2net.teztnets.com")!,
-        tezosDomainsURL: nil,
-        tzktURL: URL(string: "https://api.ushuaia2net.tzkt.io")!,
-        faucetURL: URL(string: "https://faucet.ushuaia2net.teztnets.com")!,
-        explorerURL: URL(string: "https://ushuaia2net.tzkt.io")!,
-        expectedChainID: "NetXau5Yq8KtHFk"
-    )
 
     /// Weeklynet restarts every Wednesday from tezos/tezos master and its hosts carry the launch
     /// date (`rpc.weeklynet-YYYY-MM-DD.teztnets.com`); there is no dated-free alias, so the URL
@@ -499,7 +486,7 @@ struct Network: Hashable, Identifiable, Sendable {
     )
 
     /// Networks offered in the Networks sheet and the badge, in display order, each with its default node.
-    static var all: [Network] { [.mainnet, .shadownet, .shadownetPreviewnet, .bakingnet, .ushuaianet, .ushuaia2net, .weeklynet, .quantumnet, .custom] }
+    static var all: [Network] { [.mainnet, .shadownet, .shadownetPreviewnet, .bakingnet, .ushuaianet, .weeklynet, .quantumnet, .custom] }
 
     static func named(_ name: String?) -> Network? {
         all.first { $0.name == name }
