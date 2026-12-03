@@ -143,7 +143,7 @@ struct SettingsView: View {
         Section {
             Picker("Layer 2 branding", selection: $layer2Branding) {
                 ForEach(Layer2Branding.allCases) { branding in
-                    Label { Text(branding.name) } icon: { Image(branding.logo).resizable().frame(width: 16, height: 16) }.tag(branding)
+                    Label { Text(branding.name) } icon: { Image(nsImage: ChainSidePicker.smallLogo(branding.logo, points: 16)) }.tag(branding)
                 }
             }
             Text(layer2Branding == .tezosX
