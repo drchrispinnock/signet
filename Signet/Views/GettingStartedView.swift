@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import WebKit
 
-/// Help > Getting Started: the book's Getting Started chapter (`manuscript/110-starting.md` and
+/// Help > Getting Started: the book's Getting Started chapter (a copy of `110-starting.md` and
 /// its screenshots, bundled with the app) rendered by `Markua` and shown in its own window.
 /// Links within the chapter scroll; every other link opens in the browser.
 struct GettingStartedView: View {
