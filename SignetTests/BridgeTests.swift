@@ -174,6 +174,7 @@ struct SendSideContextTests {
         #expect((layer1.chain as? LabelledChain)?.network == layer1.network && layer1.network.name == "Mainnet")
 
         // With Layer 2 off when the sheet opens there is no Etherlink side at all: no fallback to layer 1.
+        model.setL2Enabled(false, for: .shadownet)
         #expect(SendSheet.capture(model).layer2 == nil)
     }
 }

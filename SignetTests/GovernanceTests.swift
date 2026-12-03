@@ -50,7 +50,7 @@ struct GovernanceTests {
     }
 
     @Test @MainActor func governanceMenuNeedsABakerWeCanSignFor() async throws {
-        let model = WalletViewModel(wallets: WalletViewModel.sampleWallets, chain: MockChainService())
+        let model = WalletViewModel(wallets: WalletViewModel.sampleWallets, chain: MockChainService()).layer2Off()   // Tezos governance alone
         await model.refresh()
         #expect(!model.canGovern)   // sample wallet delegates to Captain Stake, it is not a baker itself
         let baker = Wallet(alias: "captain", address: MockChainService.captainStake, publicKey: "edpkX", keyKind: .unencrypted)

@@ -116,7 +116,7 @@ struct TransactionParsingTests {
 
     @MainActor
     @Test func refreshLoadsTransactions() async {
-        let model = WalletViewModel(wallets: WalletViewModel.sampleWallets, chain: MockChainService())
+        let model = WalletViewModel(wallets: WalletViewModel.sampleWallets, chain: MockChainService()).layer2Off()
         await model.refresh()
         #expect(model.transactions.count == 4)
         #expect(model.activityTab == .transactions)

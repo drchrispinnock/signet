@@ -50,7 +50,7 @@ struct MoveAssetsTests {
         try store.add(Self.main, secretKey: "edskX")
         try store.addWatchOnly(Self.book)
         try store.addContract(MultisigContract(alias: "Vault", address: Address(Self.contract)))
-        return WalletViewModel(chain: chain, walletStore: store, stateStore: InMemoryAppStateStore())
+        return WalletViewModel(chain: chain, walletStore: store, stateStore: InMemoryAppStateStore()).layer2Off()
     }
 
     @Test func theSweepIsPartOfTheTokenRequest() {
