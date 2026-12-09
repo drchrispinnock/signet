@@ -414,6 +414,49 @@ extension EtherlinkLiveTests {
         // A reverting call is refused before anything is signed.
         await #expect(throws: (any Error).self) { try await layer2.estimateEVMCall(from: wallet, call: try EVMCall(to: reverter, data: "0xdeadbeef", value: nil)) }
     }
+
+    /// Send to a 0x address on Shadownet's Etherlink, the testnet people use: a fresh tz1 is
+    /// funded, deposits to Etherlink, and the Send sheet's model pays a fresh EVM address
+    /// through the gateway; the EVM node then shows the tez there, sent from the alias.
+    @Test(.tags(.network), .liveNetwork, .timeLimit(.minutes(10)))
+    @MainActor func sendsTezToAnEVMAddressOnShadownetEtherlink() async throws {
+        let layer1 = TaquitoChainService(network: .shadownet)
+        let layer2Network = try #require(Network.shadownet.layer2)
+        let layer2 = TaquitoChainService(network: layer2Network)
+        let node = EVMNode(url: try #require(layer2Network.l2EVMRPCURL))
+        #expect(try await node.chainID() == 127823)
+        let material = try await KeyGenerator().generate(scheme: .tz1)
+        let wallet = Wallet(alias: "evm-send-test", address: Address(material.address), scheme: .tz1, publicKey: material.publicKey, keyKind: .unencrypted)
+        let signer = SigningKey.secret(material.secretKey, passphrase: nil, address: wallet.address)
+
+        let faucet = try #require(FaucetService(network: .shadownet))
+        _ = try await faucet.requestTez(to: wallet.address, amount: 6)
+        var funded = false
+        for _ in 0..<40 { try await Task.sleep(for: .seconds(4)); if let b = try? await layer1.tezBalance(for: wallet.address), b.spendable >= 6 { funded = true; break } }
+        try #require(funded)
+        let deposit = try await layer1.estimateEtherlinkDeposit(from: wallet, amount: 3)
+        _ = try await layer1.waitForConfirmation(of: try await layer1.sendEtherlinkDeposit(from: wallet, signer: signer, amount: 3, limits: try #require(deposit.limits)).hash)
+        var credited: Decimal?
+        for _ in 0..<45 { try await Task.sleep(for: .seconds(4)); if let b = try? await layer1.etherlinkBalance(for: wallet.address), b >= 3 { credited = b; break } }
+        try #require(credited != nil)
+
+        let fresh = "0x" + (0..<20).map { _ in String(format: "%02x", UInt8.random(in: 0...255)) }.joined()
+        let send = SendViewModel(sender: wallet, wallets: [wallet], chain: layer2, spendable: credited,
+                                       implicitAccountsOnly: true, acceptsEVMAddresses: true,
+                                       signerProvider: { _, _ in signer })
+        send.recipientText = fresh
+        send.amountText = "1.25"
+        #expect(send.evmRecipient != nil)
+        await send.proceedToConfirm()
+        #expect(send.step == .confirm, "\(String(describing: send.errorMessage))")
+        await send.send()
+        guard case .confirmed = send.step else { Issue.record("not confirmed: \(String(describing: send.errorMessage))"); return }
+        let hash = try #require(send.evmTransactionHash)
+        var receipt: EVMNode.Receipt?
+        for _ in 0..<15 { if let r = try await node.receipt(for: hash) { receipt = r; break }; try await Task.sleep(for: .seconds(2)) }
+        #expect(receipt?.succeeded == true && receipt?.from == EtherlinkAlias.address(for: wallet.address))
+        #expect(try await node.balance(of: fresh) == "1250000000000000000")
+    }
 }
 
 /// F20: the saved-state encoding of a network's node, Layer 2 and links is a pure value round trip.

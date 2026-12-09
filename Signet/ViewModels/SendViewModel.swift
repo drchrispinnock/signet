@@ -25,6 +25,10 @@ final class SendViewModel {
         case proofNeedsPassphrase
         case notEstimated
         case notSeenYet(String)
+        case evmOnLayer2Only
+        case evmAddress
+        case evmChecksum
+        case finerThanMutez
 
         var errorDescription: String? {
             switch self {
@@ -37,6 +41,10 @@ final class SendViewModel {
             case .proofNeedsPassphrase: "This account's first operation reveals its key with a proof of possession, which the key must sign. Enter the account's password to continue."
             case .notEstimated: "The fee has not been estimated yet; go back and try again."
             case .notSeenYet(let hash): "Operation \(hash.prefix(12))… has not appeared in a block yet. The node may still have it; wait, or send the same signed operation again. It cannot be paid twice."
+            case .evmOnLayer2Only: "A 0x address is on \(Brand.l2)'s EVM side: switch to \(Brand.l2) at the top left to send to it."
+            case .evmAddress: "Not a valid 0x address: it needs 40 hexadecimal digits."
+            case .evmChecksum: "This 0x address has a mistake in it: its capital letters do not match its checksum (EIP-55). Check it against the original."
+            case .finerThanMutez: "Enter at most six decimal places: a mutez (0.000001 tez) is the smallest amount."
             }
         }
     }
@@ -56,12 +64,26 @@ final class SendViewModel {
         }
     }
 
+    /// A recipient on Etherlink's EVM side (Send on Etherlink only). The tez go through the
+    /// gateway's `%call` to the address (`EVMCall`), sent from the sender's alias.
+    struct EVMRecipient: Equatable {
+        let address: EVMAddress
+        /// One of our accounts whose Etherlink EVM address (`EtherlinkAlias`) this is: tez sent
+        /// there are passed on to that account.
+        let owner: Wallet?
+
+        var isVerified: Bool { owner != nil }
+        var displayName: String { owner.map { "\($0.alias) (EVM)" } ?? address.shortened }
+    }
+
     /// The sender as given, plus its BLS proof of possession once one had to be made (tz4).
     private(set) var sender: Wallet
     private let wallets: [Wallet]
     private let chain: any ChainService
     /// Etherlink's Michelson interface: only tz1, tz2 and tz3 accounts can be sent to there.
     let implicitAccountsOnly: Bool
+    /// The Layer 2 side: a 0x address is accepted too and paid through the gateway.
+    let acceptsEVMAddresses: Bool
     private let signerProvider: @Sendable (Wallet, String?) throws -> SigningKey?
     /// Makes the sender's BLS proof of possession from its key (`WalletViewModel.proofOfPossession`),
     /// needed to estimate the first operation of a tz4 account; `nil` where none can be made.
@@ -82,6 +104,7 @@ final class SendViewModel {
     /// The sender's key is on a Ledger: the user approves on the device while we wait.
     var signsOnLedger: Bool { sender.keyKind == .ledger }
     private(set) var recipient: Recipient?
+    private(set) var evmRecipient: EVMRecipient?
     private(set) var isResolving = false
     private(set) var suggestions: [Wallet] = []
     private(set) var estimate: TransferEstimate?
@@ -95,6 +118,7 @@ final class SendViewModel {
 
     init(sender: Wallet, wallets: [Wallet], chain: any ChainService, spendable: Decimal?,
          implicitAccountsOnly: Bool = false,
+         acceptsEVMAddresses: Bool = false,
          signerProvider: @escaping @Sendable (Wallet, String?) throws -> SigningKey?,
          proofProvider: (@MainActor @Sendable (Wallet, String?) async throws -> String)? = nil) {
         self.sender = sender
@@ -102,6 +126,7 @@ final class SendViewModel {
         self.chain = chain
         self.spendable = spendable
         self.implicitAccountsOnly = implicitAccountsOnly
+        self.acceptsEVMAddresses = acceptsEVMAddresses
         self.signerProvider = signerProvider
         self.proofProvider = proofProvider
         self.suggestions = candidates(matching: "")
@@ -133,7 +158,9 @@ final class SendViewModel {
         return value
     }
 
-    var canProceed: Bool { recipient != nil && amount != nil && !isBusy && !isResolving && !(needsPassphraseForProof && passphrase.isEmpty) }
+    var hasRecipient: Bool { recipient != nil || evmRecipient != nil }
+
+    var canProceed: Bool { hasRecipient && amount != nil && !isBusy && !isResolving && !(needsPassphraseForProof && passphrase.isEmpty) }
 
     /// Everything except a small reserve for the fee.
     func useMaximum() {
@@ -157,12 +184,28 @@ final class SendViewModel {
     private func recipientChanged() {
         resolveTask?.cancel()
         recipient = nil
+        evmRecipient = nil
         errorMessage = nil
         let text = recipientText.trimmingCharacters(in: .whitespacesAndNewlines)
         suggestions = candidates(matching: text)
 
         let typed = Address(text)
-        if typed.isValidAccount, !accepts(typed) {
+        if EVMAddress.looksLike(text) {
+            isResolving = false
+            guard acceptsEVMAddresses else {
+                if text.count >= 42 { errorMessage = SendError.evmOnLayer2Only.localizedDescription }
+                return
+            }
+            guard text.count >= 42 else { return }
+            do {
+                let address = try EVMAddress(text)
+                evmRecipient = EVMRecipient(address: address, owner: wallets.first { $0.address.isUsableOnEtherlink && EtherlinkAlias.address(for: $0.address) == address.value })
+            } catch .badChecksum {
+                errorMessage = SendError.evmChecksum.localizedDescription
+            } catch {
+                errorMessage = SendError.evmAddress.localizedDescription
+            }
+        } else if typed.isValidAccount, !accepts(typed) {
             errorMessage = "On \(Brand.l2), send only to tz1, tz2 or tz3 accounts."
         } else if typed.isValidAccount {
             resolve(typed)
@@ -203,6 +246,7 @@ final class SendViewModel {
         await recoverPending()
         guard step == .compose else { return }
         errorMessage = nil
+        if let evmRecipient { await proceedToConfirm(evm: evmRecipient); return }
         guard let recipient else { errorMessage = SendError.noRecipient.localizedDescription; return }
         guard let amount else { errorMessage = SendError.invalidAmount.localizedDescription; return }
         guard recipient.address != sender.address else { errorMessage = SendError.sendingToSelf.localizedDescription; return }
@@ -221,6 +265,43 @@ final class SendViewModel {
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+
+    /// The call that pays `evmRecipient`: the amount in whole mutez, or `nil` when it has more
+    /// than six decimal places.
+    var evmCall: EVMCall? {
+        guard let evmRecipient, let amount else { return nil }
+        var mutez = amount * 1_000_000
+        var whole = Decimal()
+        NSDecimalRound(&whole, &mutez, 0, .down)
+        guard whole == mutez, whole > 0, whole <= Decimal(1 << 53) else { return nil }
+        return EVMCall(transferTo: evmRecipient.address, mutez: NSDecimalNumber(decimal: whole).int64Value)
+    }
+
+    private func proceedToConfirm(evm: EVMRecipient) async {
+        guard let amount else { errorMessage = SendError.invalidAmount.localizedDescription; return }
+        guard evm.owner?.address != sender.address else { errorMessage = SendError.sendingToSelf.localizedDescription; return }
+        guard let call = evmCall else { errorMessage = SendError.finerThanMutez.localizedDescription; return }
+        if let spendable, amount > spendable { errorMessage = SendError.insufficientFunds(available: spendable).localizedDescription; return }
+        isBusy = true
+        defer { isBusy = false }
+        do {
+            let estimate = try await chain.estimateEVMCall(from: sender, call: call)
+            if let spendable, estimate.total > spendable {
+                errorMessage = SendError.insufficientFunds(available: spendable).localizedDescription
+                return
+            }
+            self.estimate = estimate
+            step = .confirm
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    /// The hash under which Etherlink's EVM side lists a payment to a 0x address, once sent.
+    var evmTransactionHash: String? {
+        guard evmRecipient != nil, let sent else { return nil }
+        return EVMCall.transactionHash(forOperation: sent.hash)
     }
 
     /// The estimate, made again with the sender's proof of possession when the node needs one:
@@ -253,7 +334,7 @@ final class SendViewModel {
     /// the operation's limits (S14). A lost reply leaves the sheet on the unknown-outcome step,
     /// where only watching the chain or resending the same bytes is possible (S15).
     func send() async {
-        guard step == .confirm, let recipient, let amount else { return }
+        guard step == .confirm, hasRecipient, let amount else { return }
         errorMessage = nil
         isBusy = true
         defer { isBusy = false }
@@ -262,7 +343,15 @@ final class SendViewModel {
             guard let limits = estimate?.limits else { throw SendError.notEstimated }
             guard let signer = try signerProvider(sender, needsPassphrase ? passphrase : nil) else { throw SendError.noSecretKey }
             step = .sending
-            let sent = try await chain.sendTransfer(from: sender, signer: signer, to: recipient.address, amount: amount, limits: limits)
+            let sent: SentOperation
+            if evmRecipient != nil {
+                guard let call = evmCall else { throw SendError.finerThanMutez }
+                sent = try await chain.sendEVMCall(from: sender, signer: signer, call: call, limits: limits)
+            } else if let recipient {
+                sent = try await chain.sendTransfer(from: sender, signer: signer, to: recipient.address, amount: amount, limits: limits)
+            } else {
+                throw SendError.noRecipient
+            }
             self.sent = sent
             await follow(sent)
         } catch {

@@ -103,3 +103,60 @@ struct EVMCall: Sendable, Hashable {
         return "0x" + digest.map { String(format: "%02x", $0) }.joined()
     }
 }
+
+extension EVMCall {
+    /// A plain transfer of `mutez` to an EVM address: no calldata, so the gateway's `%call`
+    /// credits the tez to `to` (Send on Etherlink to a 0x address).
+    init(transferTo to: EVMAddress, mutez: Int64) {
+        self.to = to.value
+        self.data = ""
+        self.mutez = mutez
+    }
+}
+
+/// An EVM account address (`0x` and 40 hex digits), as typed into Send on Etherlink. Mixed case
+/// must be a correct EIP-55 checksum, so a mistyped character is caught; all lower or all upper
+/// case carries no checksum and is taken as it is.
+struct EVMAddress: Sendable, Hashable {
+    /// Lowercase `0x` and 40 hex digits.
+    let value: String
+
+    enum Problem: Error, Equatable {
+        case notAnAddress
+        case badChecksum
+    }
+
+    init(_ text: String) throws(Problem) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count == 42, trimmed.hasPrefix("0x") || trimmed.hasPrefix("0X") else { throw .notAnAddress }
+        let digits = trimmed.dropFirst(2)
+        guard digits.allSatisfy({ $0.isASCII && $0.isHexDigit }) else { throw .notAnAddress }
+        let lower = "0x" + digits.lowercased()
+        let isMixed = digits.contains(where: \.isLowercase) && digits.contains(where: \.isUppercase)
+        if isMixed, Self.checksummed(lower) != "0x" + digits { throw .badChecksum }
+        self.value = lower
+    }
+
+    /// Looks like an attempt at an EVM address: starts with `0x`.
+    static func looksLike(_ text: String) -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.hasPrefix("0x") || trimmed.hasPrefix("0X")
+    }
+
+    /// The EIP-55 form, for display.
+    var checksummed: String { Self.checksummed(value) }
+
+    var shortened: String { String(checksummed.prefix(8)) + "…" + String(checksummed.suffix(6)) }
+
+    private static func checksummed(_ lower: String) -> String {
+        let hex = lower.dropFirst(2)
+        let hash = Keccak.hash256(Data(hex.utf8))
+        var out = "0x"
+        for (index, character) in hex.enumerated() {
+            let byte = hash[hash.startIndex + index / 2]
+            let nibble = index % 2 == 0 ? byte >> 4 : byte & 0x0f
+            out.append(character.isLetter && nibble >= 8 ? Character(character.uppercased()) : character)
+        }
+        return out
+    }
+}

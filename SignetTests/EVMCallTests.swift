@@ -68,3 +68,71 @@ struct EVMCallTests {
         #expect(estimate.limits != nil && estimate.fee > 0)
     }
 }
+
+/// Send on Etherlink to a 0x address: EIP-55 checks, and the Send flow paying through the gateway.
+@MainActor
+struct SendToEVMAddressTests {
+    /// The vectors in EIP-55 itself.
+    @Test func checksumsAsEIP55Says() throws {
+        for vector in ["0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed", "0xfB6916095ca1df60bB79Ce92cE3Ea74c37c5d359",
+                       "0xdbF03B407c01E7cD3CBea99509d93f8DDDC8C6FB", "0xD1220A0cf47c7B9Be7A2E6BA89F429762e7b9aDb"] {
+            let address = try EVMAddress(vector)
+            #expect(address.checksummed == vector && address.value == vector.lowercased())
+            #expect(try EVMAddress(vector.lowercased()) == address)
+            #expect(try EVMAddress("0x" + vector.dropFirst(2).uppercased()) == address)
+        }
+        #expect(throws: EVMAddress.Problem.badChecksum) { try EVMAddress("0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAeD") }
+        for bad in ["0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAe", "5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed", "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAeg"] {
+            #expect(throws: EVMAddress.Problem.notAnAddress) { try EVMAddress(bad) }
+        }
+    }
+
+    private let sender = Wallet(alias: "Mine", address: Address("tz1VSUr8wwNhLAzempoch5d6hLRiTh8Cjcjb"), publicKey: "edpkV", keyKind: .unencrypted)
+    private let other = Wallet(alias: "Other", address: Address("tz1P8tYig9tpCKvH9JwBwiDviAmAUX3gPKkr"), publicKey: "edpkO", keyKind: .unencrypted)
+
+    private func model(layer2: Bool) -> SendViewModel {
+        SendViewModel(sender: sender, wallets: [sender, other], chain: MockChainService(), spendable: 10,
+                      implicitAccountsOnly: layer2, acceptsEVMAddresses: layer2,
+                      signerProvider: { w, p in .secret("edskFAKE", passphrase: p, address: w.address) })
+    }
+
+    @Test func paysA0xAddressThroughTheGateway() async {
+        let send = model(layer2: true)
+        send.recipientText = "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed"
+        #expect(send.evmRecipient?.address.value == "0x5aaeb6053f3e94c9b9a09f33669435e7ef1beaed" && send.evmRecipient?.owner == nil)
+        #expect(send.recipient == nil && send.errorMessage == nil)
+        send.amountText = "1.5"
+        #expect(send.evmCall?.mutez == 1_500_000 && send.evmCall?.data == "")
+        await send.proceedToConfirm()
+        #expect(send.step == .confirm)
+        #expect(send.estimate?.total == Decimal(string: "1.5013"))   // the mock's fee plus the call's tez: the amount reached the call
+        await send.send()
+        #expect(send.sent?.hash == "ooMockEVMCall")
+        #expect(send.evmTransactionHash == nil)   // the mock's hash is not a real operation hash
+    }
+
+    @Test func namesOurOwnAccountsEVMAddressesAndRefusesTheSendersOwn() async {
+        let send = model(layer2: true)
+        send.recipientText = EtherlinkAlias.address(for: other.address)
+        #expect(send.evmRecipient?.owner == other)
+        send.recipientText = EtherlinkAlias.address(for: sender.address)
+        send.amountText = "1"
+        await send.proceedToConfirm()
+        #expect(send.step == .compose && send.errorMessage == SendViewModel.SendError.sendingToSelf.localizedDescription)
+    }
+
+    @Test func refusesBadInputAndLayer1() async {
+        let send = model(layer2: true)
+        send.recipientText = "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAeD"
+        #expect(send.evmRecipient == nil && send.errorMessage == SendViewModel.SendError.evmChecksum.localizedDescription)
+        send.recipientText = "0x5aaeb6053f3e94c9b9a09f33669435e7ef1beaed"
+        send.amountText = "0.0000001"
+        #expect(send.evmCall == nil)
+        await send.proceedToConfirm()
+        #expect(send.step == .compose && send.errorMessage == SendViewModel.SendError.finerThanMutez.localizedDescription)
+
+        let layer1 = model(layer2: false)
+        layer1.recipientText = "0x5aaeb6053f3e94c9b9a09f33669435e7ef1beaed"
+        #expect(layer1.evmRecipient == nil && layer1.errorMessage == SendViewModel.SendError.evmOnLayer2Only.localizedDescription)
+    }
+}
