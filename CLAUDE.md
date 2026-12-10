@@ -908,8 +908,7 @@ automatic download is off by default. The updater is not started under the test 
   sender's own is refused, and the layer 1 side points the user at Etherlink. The result shows
   the EVM transaction hash (`EVMCall.transactionHash`). Mainnet, Shadownet and Previewnet
   gateways all have `%call` (checked 9 December 2026). `SendToEVMAddressTests`.
-  **EVM calls (EVM dApps, branch `claude@evm-dapps`; design and Previewnet spike in
-  `docs/spec/EVMdapps.md`).** A tz1–tz3 account acts on the EVM side as its Etherlink 8.0 alias
+  **EVM calls (EVM dApps; design and Previewnet spike in `docs/spec/EVMdapps.md`).** A tz1–tz3 account acts on the EVM side as its Etherlink 8.0 alias
   through the gateway's generic `%call`: a POST to `http://ethereum/<0x address>` with the raw
   calldata as body (empty for a plain transfer) and the tez attached as `msg.value`; the alias is
   both `msg.sender` and `tx.origin`, any selector works (unlike `%call_evm` and octez.js's
@@ -922,8 +921,11 @@ automatic download is off by default. The updater is not started under the test 
   only; bridge `evmCallParams` / `estimateEvmCall` / `sendEvmCall`, a signing call) go through
   the approved-limits path. `Network.l2EVMRPCURL` / `l2EVMChainID` name the EVM side (mainnet
   42793, Shadownet 127823, Previewnet 128064) and `EVMNode` reads receipts, balances, code and
-  the chain id there. The alias's EVM balance is always 0 (an EIP-7702 forwarder passes tez on),
-  and there is no ERC-1271, so message signing cannot be offered. `EVMCallTests`,
+  the chain id there. The alias's EVM balance is always 0 (an EIP-7702 forwarder passes tez on).
+  Message signing is possible on Etherlink through the `AliasForwarder`'s ERC-1271
+  `isValidSignature`: the tz key RAW-signs `blake2b(digest)` and the answer is the 64-byte
+  signature, ERC-6492-wrapped with the gateway's `materializeAlias` while the alias has no code
+  (see `docs/spec/EVMdapps.md`; not built yet). `EVMCallTests`,
   `test/bridge.cjs`, and `EtherlinkLiveTests.callsTheEVMSideOfPreviewnetFromATezosAccount`.
   **Move assets.** "Move assets…" (both menus, under Bridge, enabled by
   `WalletViewModel.canMoveAssets`) opens `MoveAssetsSheet`: From (an implicit account we can
