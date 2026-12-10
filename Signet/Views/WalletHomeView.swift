@@ -71,7 +71,7 @@ struct WalletHomeView: View {
             FaucetSheet(model: model)
         }
         .sheet(isPresented: $model.isPresentingConnectDApp) {
-            ConnectDAppSheet(model: model)
+            DAppsSheet(model: model)
         }
         .sheet(isPresented: Binding(get: { model.airGapImport != nil }, set: { if !$0 { model.airGapImport = nil } })) {
             if let accounts = model.airGapImport { AddAirGapAccountSheet(model: model, accounts: accounts) }
@@ -95,7 +95,6 @@ struct WalletHomeView: View {
         .sheet(isPresented: $model.isPresentingAddMultisig) { AddMultisigSheet(model: model) }
         .sheet(isPresented: $model.isPresentingSignMultisig, onDismiss: { model.signMultisigPreset = nil }) { SignMultisigSheet(model: model) }
         .sheet(isPresented: $model.isPresentingSubmitMultisig) { SubmitMultisigSheet(model: model) }
-        .sheet(isPresented: $model.isPresentingWalletConnect) { WalletConnectSheet(model: model) }
         .sheet(item: Binding(get: { model.walletConnect.current }, set: { _ in })) { item in
             Group {
                 switch item {
@@ -139,6 +138,9 @@ struct WalletHomeView: View {
                     Spacer()
                     NetworkBadgeMenu(model: model)
                     AppMenuButton(model: model)
+                }
+                if let connecting = model.dappConnecting {
+                    DAppConnectingNotice(model: model, connecting: connecting)
                 }
                 if !model.expiringDomains.isEmpty, !model.expiringDomainsDismissed {
                     ExpiringDomainsNotice(model: model)
@@ -186,6 +188,30 @@ struct ExpiringDomainsNotice: View {
         .padding(10)
         .background(RoundedRectangle(cornerRadius: 8).fill(Color.orange.opacity(0.1)))
     }
+}
+
+/// A dApp being connected from a browser link, a scan or the dApps sheet: the wait for its first
+/// request, or why it did not come. Its request's own sheet replaces it.
+struct DAppConnectingNotice: View {
+    @Bindable var model: WalletViewModel
+    let connecting: DAppConnecting
+
+    var body: some View {
+        HStack(spacing: 10) {
+            switch connecting.phase {
+            case .waiting: ProgressView().controlSize(.small)
+            case .failed: Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
+            }
+            Text(connecting.text).font(.callout)
+            Spacer()
+            Button { model.dappConnecting = nil } label: { Image(systemName: "xmark") }
+                .buttonStyle(.borderless).help("Hide")
+        }
+        .padding(10)
+        .background(RoundedRectangle(cornerRadius: 8).fill(failed ? Color.orange.opacity(0.1) : Color.accentColor.opacity(0.08)))
+    }
+
+    private var failed: Bool { if case .failed = connecting.phase { true } else { false } }
 }
 
 /// Shown when there is nothing to display yet.
