@@ -452,13 +452,26 @@ automatic download is off by default. The updater is not started under the test 
   (`TaquitoBridge/src/octezconnect.js`) with a `NativeStorage` backed by `OctezConnectStorage`
   (`<wallet dir>/octez-connect.json`) and events pushed to Swift via `__signet.octezConnectEvent`.
   Pairing is Umami-style: the user pastes the dApp's "pair wallet on another device" code
-  (`ConnectDAppSheet`, "dApps…" in the burger and Operations menus, Cmd-Shift-D; the field is
-  a `SecureField`, since the code lets its holder pair any wallet with that dApp session), or a `signet://?type=tzip10&data=<code>` link
-  opens the app (the `signet` URL scheme is registered in Info.plist; `DAppPairingLink.code(from:)`
-  parses it, `WalletViewModel.handleIncomingURL` stores it in `pendingPairingCode` and the sheet
-  pairs with it and dismisses itself when the dApp's first request arrives, since only one sheet
-  can be presented at a time; the app is a single `Window` scene and sets `LSMultipleInstancesProhibited`, so a
-  link reuses the running app and window instead of opening another). That link shape is exactly what Beacon's / Octez Connect's wallet list opens for
+  into **the one dApps sheet** (`DAppsSheet`, "dApps…" in the burger and Operations menus,
+  Cmd-Shift-D; December 2026, replacing separate dApps and EVM dApps items). Its single field
+  (a `SecureField`, since a code lets its holder pair any wallet with that dApp session) takes
+  an Octez Connect code or a WalletConnect `wc:` code, told apart by `DAppCodeKind`, and its
+  one list shows both kinds of connection, each tagged Tezos, the Layer 2 (an Octez Connect
+  `tezosx-…` grant) or "<Layer 2> EVM" (a WalletConnect session), with Disconnect per row and
+  Disconnect all for both. `WalletViewModel.startPairing` (`WalletViewModel+DAppPairing.swift`)
+  is the one entry point: it refuses at once what no account could answer (`checkCanPair`:
+  an account that signs; for WalletConnect a project id, Layer 2 on and a tz1–tz3 signer;
+  `DAppPairingError`), pairs, and sets `dappConnecting`, which the dashboard shows as
+  `DAppConnectingNotice` ("Connecting to Teia… its request will open here", or why not) until
+  the dApp's first request opens its own sheet, or says so after 90 s
+  (`dappFirstRequestWait`). The sheet closes as soon as pairing starts. **A `signet://` link
+  opens no sheet** (Chris found the old self-closing sheet confusing): `handleIncomingURL`
+  calls `connectDApp`, which pairs in the background and puts any refusal in the dashboard
+  notice; Scan QR code's pairing codes go the same way. `pairDAppOverride` is the tests' seam.
+  A `signet://?type=tzip10&data=<code>` link opens the app (the `signet` URL scheme is
+  registered in Info.plist; `DAppPairingLink.code(from:)` parses it; the app is a single
+  `Window` scene and sets `LSMultipleInstancesProhibited`, so a link reuses the running app and
+  window instead of opening another). That link shape is exactly what Beacon's / Octez Connect's wallet list opens for
   desktop wallets (`deepLink + "?type=tzip10&data=" + payload`); Signet appears in dApps' lists
   only once a `signet_desktop` entry with `deepLink: "signet://"` is merged upstream. `DAppConnectionManager` parses requests
   (`DAppRequest`), queues them, and `DAppRequestSheet` approves/rejects: permission (pick a wallet),
@@ -504,8 +517,15 @@ automatic download is off by default. The updater is not started under the test 
   sender, account and scope (and, for operations, the same network type and custom endpoint),
   else `NOT_GRANTED_ERROR`. Swift takes the sender id from the message's own field (the one
   the bridge set), never from `appMetadata`, and `DAppConnectionManager.grant(for:)` checks the
-  grant again, freshly read, right before signing. Revoking a grant (`disconnect`) refuses the
-  queued requests it covered; a wallet directory change stops the old client (aborting its
+  grant again, freshly read, right before signing. Revoking a grant (`disconnect`, the bridge's
+  `octezConnectDisconnect`) refuses the queued requests it covered, and when it was the dApp's
+  last grant it ends the session **and tells the dApp**: Octez Connect's disconnect message is
+  sent before the peer is dropped (the SDK's own `removePeer(peer, true)` drops first; many
+  wallets send nothing, which leaves the dApp showing an account that no longer answers, as
+  Devon pointed out). An undelivered message still drops the peer; Disconnect all tells every
+  peer first (`test/dapp-disconnect.cjs`). Live, 10 December 2026: TezInvaders paired from its
+  browser link without a sheet and showed itself disconnected when Signet disconnected it. A disconnect the dApp sends is handled by the SDK,
+  which drops the peer and its grants; a wallet directory change stops the old client (aborting its
   queue) and builds a new manager on the new directory's storage (`dappStorageFactory`), so
   sessions never cross directories. **Budgets (S19):** `REQUEST_LIMITS` in the bridge (message
   256 KB, 64 operations, id/text/URL lengths, 64 KB sign payload, 4 pending requests per peer)
@@ -587,8 +607,8 @@ automatic download is off by default. The updater is not started under the test 
   `DAppPairingLink.code(fromScanned:)`, or bare base58check over JSON), an address (also as a
   `tezos:` URI), a public key, a secret key (clear or octez-encrypted) or a recovery phrase by
   shape. The scan sheet acts on nothing itself: it sets `pendingScan` (`ScanHandoff`) and
-  dismisses, and its `onDismiss` calls `routePendingScan`, which opens the dApps sheet with
-  `pendingPairingCode`, Import account on `importPrefill` (the key in its `SecureField` or the
+  dismisses, and its `onDismiss` calls `routePendingScan`, which pairs a dApp code at once
+  (`connectDApp`, as a browser link does), opens Import account on `importPrefill` (the key in its `SecureField` or the
   phrase tab, so alias, encryption and session-only are still chosen there), Add address on
   `addAddressPrefill` or Send on `sendPrefill`; each sheet clears its prefill when it appears.
   An address (or a public key, hashed locally by `address(forScannedPublicKey:)`) is shown in
@@ -966,9 +986,9 @@ automatic download is off by default. The updater is not started under the test 
   socket); it mirrors the library's snapshots (`WalletConnect.Snapshot`, decoded item by item)
   for the sheets. The relay needs the Reown project id in `Info.plist`
   `SignetWalletConnectProjectID` (empty: `WalletConnect.projectID` is `nil`, the sheet says so
-  and nothing pairs). Sheets (`WalletConnectSheets.swift`): "EVM dApps…" (both menus, under
-  dApps, when `canUseWalletConnect`) pastes a `wc:` code (Scan QR code classifies
-  `.walletConnect`; `signet://wc?uri=…` links too) and lists sessions; the proposal sheet picks
+  and nothing pairs). A `wc:` code goes into the dApps sheet like any other (Scan QR code
+  classifies `.walletConnect`; `signet://wc?uri=…` links too), which lists the sessions beside
+  the Octez Connect ones. Sheets (`WalletConnectSheets.swift`): the proposal sheet picks
   the account (`walletConnectAccounts`: tz1–tz3 that sign) and chain (`walletConnectChains`:
   each offered network's Layer 2 with `l2EVMChainID`); the request sheet shows the call or
   message. `eth_sendTransaction` is `estimateWalletConnect` / `approveWalletConnect` (an

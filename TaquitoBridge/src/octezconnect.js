@@ -335,6 +335,42 @@ export async function octezConnectRemovePermission(accountIdentifier, senderId) 
   return { ok: true };
 }
 
+/** The paired peer a sender id belongs to: the id the peer carries, else the one its key gives. */
+async function peerFor(wallet, senderId) {
+  const peers = (await wallet.getPeers?.()) ?? [];
+  for (const peer of peers) {
+    if (peer?.senderId === senderId) return peer;
+    try { if (peer?.publicKey && (await getSenderId(peer.publicKey)) === senderId) return peer; } catch {}
+  }
+  return undefined;
+}
+
+/** Tells a peer the wallet has gone. Best effort: a relay that does not take it must not keep the
+ *  session alive here, so a failure is reported, never thrown. */
+async function tellPeer(wallet, peer) {
+  try { await wallet.sendDisconnectToPeer(peer); return true; }
+  catch (error) { console.warn("octez.connect: the disconnect did not reach the dApp", error?.message ?? error); return false; }
+}
+
+/**
+ * Disconnects one grant. When it was the dApp's last grant the session itself ends: the dApp is
+ * sent a disconnect message first (many wallets never send one, which leaves the dApp showing an
+ * account that no longer answers), then the peer is dropped. A dApp keeping another grant (another
+ * account or network) stays paired and is not told.
+ */
+export async function octezConnectDisconnect(accountIdentifier, senderId) {
+  if (!client) return { ok: false };
+  const wallet = client;
+  await wallet.removePermission(accountIdentifier, senderId);
+  const left = ((await wallet.getPermissions()) ?? []).some((p) => p?.senderId === senderId || p?.appMetadata?.senderId === senderId);
+  if (left) return { ok: true, ended: false };
+  const peer = await peerFor(wallet, senderId);
+  if (!peer) return { ok: true, ended: true, told: false };
+  const told = await tellPeer(wallet, peer);
+  await wallet.removePeer(peer, false);
+  return { ok: true, ended: true, told };
+}
+
 export async function octezConnectPeers() {
   if (!client) return [];
   return client.getPeers();
@@ -348,9 +384,13 @@ export async function octezConnectRemovePeer(peerJson) {
 
 export async function octezConnectRemoveAll() {
   if (!client) return { ok: false };
-  await client.removeAllPeers(true);
-  await client.removeAllPermissions();
-  return { ok: true };
+  const wallet = client;
+  // Every dApp is told before its peer goes, since a removed peer can no longer be written to.
+  const peers = (await wallet.getPeers?.()) ?? [];
+  const told = await Promise.all(peers.map((peer) => tellPeer(wallet, peer)));
+  await wallet.removeAllPeers(false);
+  await wallet.removeAllPermissions();
+  return { ok: true, told: told.filter(Boolean).length, peers: peers.length };
 }
 
 // ---- Doing what dApps ask --------------------------------------------------------------------

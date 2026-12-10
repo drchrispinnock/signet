@@ -113,9 +113,6 @@ final class WalletViewModel {
     var isPresentingAddAddress = false
     var isPresentingSend = false
     var isPresentingConnectDApp = false
-    var isPresentingWalletConnect = false
-    /// A `wc:` code from a link or a scan, for the WalletConnect sheet to pair with when it opens.
-    var pendingWalletConnectURI: String?
     var isPresentingFaucet = false
     var isPresentingStaking = false
     var isPresentingBaking = false
@@ -134,23 +131,25 @@ final class WalletViewModel {
     /// What the Sign multisig sheet opens on when something else (the delegate row) asks for it.
     var signMultisigPreset: MultisigSheetPreset?
     var isPresentingSubmitMultisig = false
-    /// A pairing code that arrived by URL, waiting for the Connect dApp sheet to pick it up.
-    var pendingPairingCode: String?
+    /// A dApp being connected from outside the dApps sheet (a browser link, a scan, or a code
+    /// the sheet handed over), shown on the dashboard until its first request opens its sheet.
+    var dappConnecting: DAppConnecting?
+    /// Test seam: pairs a code instead of the Octez Connect or WalletConnect manager.
+    var pairDAppOverride: ((String) async throws -> String)?
 
-    /// Handles a `signet://` link. Only TZIP-10 pairing links are understood; the code is handed
-    /// to the Connect dApp sheet, which pairs and reports as if it had been pasted.
+    /// Handles a `signet://` link: an Octez Connect (TZIP-10) or WalletConnect pairing link.
+    /// Nothing opens for it: Signet pairs straight away, the dashboard says it is connecting,
+    /// and the dApp's own request (permission or proposal) is the first sheet the user sees.
     func handleIncomingURL(_ url: URL) {
         if WalletConnect.looksLike(url.absoluteString) {
-            pendingWalletConnectURI = url.absoluteString
-            isPresentingWalletConnect = true
+            connectDApp(url.absoluteString)
             return
         }
         guard let code = DAppPairingLink.code(from: url) else {
             errorMessage = "Signet does not understand that link."
             return
         }
-        pendingPairingCode = code
-        isPresentingConnectDApp = true
+        connectDApp(code)
     }
 
     // MARK: Scan QR code
@@ -187,11 +186,9 @@ final class WalletViewModel {
         pendingScan = nil
         switch handoff {
         case .pair(let code):
-            pendingPairingCode = code
-            isPresentingConnectDApp = true
+            connectDApp(code)
         case .walletConnect(let uri):
-            pendingWalletConnectURI = uri
-            isPresentingWalletConnect = true
+            connectDApp(uri)
         case .importKey(let prefill):
             importPrefill = prefill
             isPresentingImportAccount = true

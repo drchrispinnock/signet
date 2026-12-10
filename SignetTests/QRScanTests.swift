@@ -129,10 +129,12 @@ struct QRScanTests {
         model.routePendingScan()
         #expect(!model.isPresentingConnectDApp && !model.isPresentingImportAccount && !model.isPresentingAddAddress && !model.isPresentingSend)
 
+        // A pairing code pairs at once, as a browser link does; the dashboard shows the wait.
+        model.pairDAppOverride = { _ in "dApp" }
         model.pendingScan = .pair(code: "CODE")
         model.routePendingScan()
         #expect(model.pendingScan == nil)
-        #expect(model.isPresentingConnectDApp && model.pendingPairingCode == "CODE")
+        #expect(!model.isPresentingConnectDApp)
 
         model.pendingScan = .importKey(.secretKey(Self.secretKey))
         model.routePendingScan()

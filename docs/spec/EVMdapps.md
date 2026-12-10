@@ -93,7 +93,7 @@ The account a dApp sees is the Tezos account's EVM alias, and that alias has no 
 1. **Bridge calls — done (28 November 2026):** `evmCallParams` / `estimateEvmCall` / `sendEvmCall` in `src/bridge.js` on the approved-limits path (raw-calldata `%call`), offline tests of the parameter, and a live Previewnet test.
 2. **Send to a 0x address — done (9 December 2026), merged into main.**
 3. **WalletConnect — built (10 December 2026, branch `claude@walletconnect`):** the bridge library (pairing, proposals, sessions, request queue, EIP-191/EIP-712, ERC-6492), its offline tests, and the macOS host (socket hook limited to the relay, private state file, its own bridge instance). Waits for a Reown project id for the first live test.
-4. **Sheets — built:** "EVM dApps…" (pair and sessions), the proposal and request sheets, Scan QR and `wc:` links.
+4. **Sheets — built:** pairing and sessions (since December 2026 in the one dApps sheet, which tells `wc:` codes from Octez Connect ones), the proposal and request sheets, Scan QR and `wc:` links.
 5. **Message signing — built** as above; the privy-1271 test dApp is the first live check.
 6. **Listing:** a "Wallet" project in the WalletConnect dashboard, submitted as a Desktop Wallet for WalletGuide. It only adds an "open the app" button, and RainbowKit, ConnectKit and Privy show short lists of their own, so pasting or scanning the generic `wc:` URI stays the path that works everywhere (Antony L).
 

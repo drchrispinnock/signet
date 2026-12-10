@@ -219,9 +219,11 @@ final class DAppConnectionManager {
     }
 
     /// Revokes a grant. Requests that grant covered are refused too, so revocation takes effect
-    /// on what is already queued (S08).
+    /// on what is already queued (S08). When it was the dApp's last grant the session ends and
+    /// the dApp is sent Octez Connect's disconnect message first, so it stops showing the account
+    /// as connected (many wallets never send it).
     func disconnect(_ permission: DAppPermission) async {
-        _ = try? await bridge.call("octezConnectRemovePermission", [permission.accountIdentifier, permission.senderId], timeout: 30)
+        _ = try? await bridge.call("octezConnectDisconnect", [permission.accountIdentifier, permission.senderId], timeout: 30)
         await reloadPermissions()
         await rejectPending { $0.app.senderId == permission.senderId && !$0.isPermission }
     }
