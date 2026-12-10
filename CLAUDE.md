@@ -974,7 +974,10 @@ automatic download is off by default. The updater is not started under the test 
   alias has code (`evmCodeReader`). `WalletConnectTests` runs the real bridge behind a fake
   relay socket with a CryptoKit dApp. **Live, 10 December 2026:** Chris paired with metals.io
   through the real relay (Signet's own Reown project id, `Info.plist`) and signed its login
-  message with the alias; transactions (`eth_sendTransaction`) not yet exercised live.
+  message with the alias, both with a linked account (plain 64-byte signature) and with a fresh,
+  never-linked one (ERC-6492-wrapped); transactions (`eth_sendTransaction`) not yet exercised
+  live. Privy's own WalletConnect sign-in fails on Etherlink, apparently Privy's ERC-1271 chain
+  gating (its accept-all diagnostic fails too), not Signet.
   **Move assets.** "Move assets…" (both menus, under Bridge, enabled by
   `WalletViewModel.canMoveAssets`) opens `MoveAssetsSheet`: From (an implicit account we can
   sign for, `moveSources`, the selected one first) and To (any other implicit account in the
