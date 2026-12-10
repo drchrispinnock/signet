@@ -86,7 +86,7 @@ struct WalletConnectSheet: View {
         .onChange(of: manager.proposals.count) { _, count in if count > 0 { dismiss() } }
     }
 
-    private func sessionDetail(_ session: WalletConnectState.Session) -> String {
+    private func sessionDetail(_ session: WalletConnect.Session) -> String {
         let account = model.wallets.first { $0.address.value == session.account }?.alias ?? session.account
         let chain = model.walletConnectChains.first { $0.chainID == session.chain }?.name ?? "chain \(session.chain)"
         let host = session.peer.host.map { "\($0) · " } ?? ""
@@ -117,7 +117,7 @@ struct WalletConnectProposalSheet: View {
     @State private var error: String?
     @State private var isWorking = false
 
-    private var chains: [WalletConnectChain] { model.walletConnectChains.filter { proposal.requestedEVMChains.contains($0.chainID) } }
+    private var chains: [WalletConnectChain] { model.walletConnectChains.filter { proposal.requestedChains.contains($0.chainID) } }
     private var account: Wallet? { model.walletConnectAccounts.first { $0.id == accountID } }
 
     var body: some View {
@@ -244,7 +244,7 @@ struct WalletConnectRequestSheet: View {
         .padding(20)
         .frame(width: 540)
         .task(id: request.id) {
-            guard case .sendTransaction = request.request else { return }
+            guard request.kind == .sendTransaction else { return }
             estimate = nil
             estimateError = nil
             do { estimate = try await model.estimateWalletConnect(request) } catch { estimateError = error.localizedDescription }
@@ -252,33 +252,47 @@ struct WalletConnectRequestSheet: View {
     }
 
     private var title: String {
-        switch request.request {
-        case .sendTransaction(let call, _): call.data.isEmpty ? "Send tez" : "Contract call"
+        switch request.kind {
+        case .sendTransaction: (request.data ?? "").isEmpty ? "Send tez" : "Contract call"
         case .personalSign: "Sign a message"
         case .signTypedData: "Sign typed data"
-        default: "Request"
         }
     }
 
     private var approveTitle: String {
-        if case .sendTransaction = request.request { return "Approve and Send" }
+        if request.kind == .sendTransaction { return "Approve and Send" }
         return "Sign"
     }
 
     private var canApprove: Bool {
         guard !isWorking, wallet != nil, chain != nil else { return false }
         if let wallet, model.needsPassphrase(for: wallet), passphrase.isEmpty { return false }
-        switch request.request {
+        switch request.kind {
         case .sendTransaction: return estimate != nil
         case .personalSign, .signTypedData: return (try? model.walletConnectDigest(request)) != nil
-        default: return false
         }
     }
 
     @ViewBuilder
     private var details: some View {
-        switch request.request {
-        case .sendTransaction(let call, _):
+        switch request.kind {
+        case .sendTransaction:
+            if let call = request.call { transactionDetails(call) } else { Text("Signet cannot read this transaction.").font(.callout).foregroundStyle(.red) }
+        case .personalSign:
+            Text(Self.readable(request.messageBytes ?? Data())).font(.callout.monospaced()).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+            Text("A sign-in or message signature. It moves no tez, but a dApp may treat it as your agreement.").font(.caption).foregroundStyle(.secondary)
+        case .signTypedData:
+            if let name = request.domainName { LabeledContent("For", value: name) }
+            if let contract = request.verifyingContract { LabeledContent("Contract") { Text(contract).font(.callout.monospaced()).textSelection(.enabled) } }
+            if let type = request.primaryType { LabeledContent("Type", value: type) }
+            Text(Self.pretty(typedData: request.typedData ?? "")).font(.caption.monospaced()).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+            Text("Typed data can authorise spending (a permit or an order). Read it before signing.").font(.caption).foregroundStyle(.orange)
+            if let reason = digestProblem { Text(reason).font(.callout).foregroundStyle(.red) }
+        }
+    }
+
+    @ViewBuilder
+    private func transactionDetails(_ call: EVMCall) -> some View {
             LabeledContent("To") { Text((try? EVMAddress(call.to))?.checksummed ?? call.to).font(.callout.monospaced()).textSelection(.enabled) }
             LabeledContent("Amount", value: AssetBalance.format(call.tez, symbol: "tz"))
             if let selector = call.selector {
@@ -297,21 +311,6 @@ struct WalletConnectRequestSheet: View {
             } else {
                 HStack(spacing: 6) { ProgressView().controlSize(.mini); Text("Simulating on \(Brand.l2)…").font(.callout).foregroundStyle(.secondary) }
             }
-        case .personalSign(let message, _):
-            Text(Self.readable(message)).font(.callout.monospaced()).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
-            Text("A sign-in or message signature. It moves no tez, but a dApp may treat it as your agreement.").font(.caption).foregroundStyle(.secondary)
-        case .signTypedData(let json, _):
-            if let typed = try? EIP712(json: json) {
-                if let name = typed.domainName { LabeledContent("For", value: name) }
-                if let contract = typed.verifyingContract { LabeledContent("Contract") { Text(contract).font(.callout.monospaced()).textSelection(.enabled) } }
-                LabeledContent("Type", value: typed.primaryType)
-                Text(Self.pretty(typed.message)).font(.caption.monospaced()).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
-                Text("Typed data can authorise spending (a permit or an order). Read it before signing.").font(.caption).foregroundStyle(.orange)
-            }
-            if let reason = digestProblem { Text(reason).font(.callout).foregroundStyle(.red) }
-        default:
-            EmptyView()
-        }
     }
 
     private var digestProblem: String? {
@@ -325,8 +324,10 @@ struct WalletConnectRequestSheet: View {
         return "0x" + message.hexString
     }
 
-    static func pretty(_ value: JSONValue) -> String {
-        guard let data = try? JSONSerialization.data(withJSONObject: value.foundation, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]) else { return "" }
+    /// The typed data's message, pretty-printed for reading.
+    static func pretty(typedData: String) -> String {
+        guard let object = try? JSONSerialization.jsonObject(with: Data(typedData.utf8)) as? [String: Any], let message = object["message"],
+              let data = try? JSONSerialization.data(withJSONObject: message, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes, .fragmentsAllowed]) else { return "" }
         return String(decoding: data, as: UTF8.self)
     }
 
@@ -336,7 +337,7 @@ struct WalletConnectRequestSheet: View {
         Task {
             defer { isWorking = false }
             do {
-                switch request.request {
+                switch request.kind {
                 case .sendTransaction:
                     guard let estimate else { return }
                     _ = try await model.approveWalletConnect(request, estimate: estimate, passphrase: passphrase.isEmpty ? nil : passphrase)
@@ -345,7 +346,7 @@ struct WalletConnectRequestSheet: View {
                 }
             } catch WalletConnectError.unknownOutcome(let hash) {
                 // Signed and maybe included: never offer to sign it again.
-                await model.walletConnect.respond(request, with: .failure(.internalError(WalletConnectError.unknownOutcome(hash).localizedDescription)))
+                await model.walletConnect.respondError(request, .internalError(WalletConnectError.unknownOutcome(hash).localizedDescription))
             } catch {
                 self.error = error.localizedDescription
             }

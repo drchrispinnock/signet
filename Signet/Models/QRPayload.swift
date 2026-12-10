@@ -52,7 +52,7 @@ enum QRPayload: Equatable, Sendable {
         if text.hasPrefix(KeyPart.scheme) { return KeyPart(text: text).map(QRPayload.keyPart) ?? .unknown }
         if text.lowercased().hasPrefix(UniformResource.scheme) { return (try? UniformResource.Part(text: text)).map(QRPayload.uniformResource) ?? .unknown }
         if let airGap = airGapLink(text) { return airGap }
-        if WalletConnect.PairingURI.looksLike(text) { return .walletConnect(text) }
+        if WalletConnect.looksLike(text) { return .walletConnect(text) }
         if let code = DAppPairingLink.code(fromScanned: text) { return .pairing(code: code) }
 
         // Some wallets write an address as a `tezos:` URI.

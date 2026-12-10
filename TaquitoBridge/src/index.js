@@ -271,6 +271,7 @@ export function encryptSecretKey(secretKey, passphrase) {
 
 // ---- Octez Connect (dApp connections) --------------------------------------------------------
 export * from "./octezconnect.js";
+export { wcStart, wcStop, wcSnapshot, wcPair, wcApprove, wcReject, wcRespondError, wcRespondTransaction, wcRespondSignature, wcDisconnect } from "./walletconnect-host.js";
 
 // ---- Multisig (octez-client's generic multisig contract) --------------------------------------
 export {

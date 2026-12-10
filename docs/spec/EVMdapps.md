@@ -34,7 +34,7 @@ The account a dApp sees is the Tezos account's EVM alias, and that alias has no 
 
 ## WalletConnect in Signet
 
-Use Reown's native Swift SDK, `reown-com/reown-swift` (`ReownWalletKit`, 2.4.1 of 26 November 2026, macOS 11+), as an SPM package beside Sparkle. Don't bundle the JS WalletKit into the bridge: it would need a WebSocket polyfill for JavaScriptCore, and the native SDK does relay, crypto and session storage itself.
+**Decided 10 December 2026: Signet's own implementation, as a JavaScript library in the bridge** (`TaquitoBridge/src/walletconnect/`). Reown's SDKs (Swift `reown-swift`, JS WalletKit) are under the "WalletConnect Community License" since August 2025 (a 500 monthly-active-user cap, Reown owning modifications, its licence and branding shipped), which does not suit an MIT wallet. The library is written from the protocol with `@noble/*` crypto, imports nothing from Signet, and is shared by the macOS, Windows and GTK apps, which all embed `taquito-bridge.js`; each host supplies only a WebSocket (`__signet.websocketOpen/Send/Close`), storage for its state and the sheets. It can later live in its own repository or beside `octez.js-wallet-connect` as its wallet-side companion. What follows was the original plan; the shape (pairing, sheets, sessions per directory) still holds, Reown's Verify does not (that is their service).
 
 - **Project ID:** it needs a Reown project id (free, from cloud.reown.com, under Chris's account). It is public by design and goes in `Info.plist`. This is the one decision that is Chris's: Reown's terms, and Signet's name and icon in the wallet metadata.
 - **Pairing:**
@@ -92,9 +92,9 @@ Use Reown's native Swift SDK, `reown-com/reown-swift` (`ReownWalletKit`, 2.4.1 o
 
 1. **Bridge calls — done (28 November 2026):** `evmCallParams` / `estimateEvmCall` / `sendEvmCall` in `src/bridge.js` on the approved-limits path (raw-calldata `%call`), offline tests of the parameter, and a live Previewnet test.
 2. **Send to a 0x address — done (9 December 2026), merged into main.**
-3. **WalletConnect (Reown WalletKit):** pairing, session proposal and request queue, behind a protocol with a mock for tests.
-4. **Sheets:** "EVM dApps…" (pair and sessions), the request sheet, Scan QR and `wc:` links.
-5. **Message signing** as above, with the privy-1271 test dApp as the first check.
+3. **WalletConnect — built (10 December 2026, branch `claude@walletconnect`):** the bridge library (pairing, proposals, sessions, request queue, EIP-191/EIP-712, ERC-6492), its offline tests, and the macOS host (socket hook limited to the relay, private state file, its own bridge instance). Waits for a Reown project id for the first live test.
+4. **Sheets — built:** "EVM dApps…" (pair and sessions), the proposal and request sheets, Scan QR and `wc:` links.
+5. **Message signing — built** as above; the privy-1271 test dApp is the first live check.
 6. **Listing:** a "Wallet" project in the WalletConnect dashboard, submitted as a Desktop Wallet for WalletGuide. It only adds an "open the app" button, and RainbowKit, ConnectKit and Privy show short lists of their own, so pasting or scanning the generic `wc:` URI stays the path that works everywhere (Anthony L).
 
 ## octez.js

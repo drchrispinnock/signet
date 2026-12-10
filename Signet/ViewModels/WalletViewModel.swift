@@ -140,7 +140,7 @@ final class WalletViewModel {
     /// Handles a `signet://` link. Only TZIP-10 pairing links are understood; the code is handed
     /// to the Connect dApp sheet, which pairs and reports as if it had been pasted.
     func handleIncomingURL(_ url: URL) {
-        if WalletConnect.PairingURI.looksLike(url.absoluteString) {
+        if WalletConnect.looksLike(url.absoluteString) {
             pendingWalletConnectURI = url.absoluteString
             isPresentingWalletConnect = true
             return
@@ -734,7 +734,7 @@ final class WalletViewModel {
         passwordCacheMinutes: (@MainActor () -> Int)? = nil,
         walletConnectFactory: (@MainActor (URL?) -> WalletConnectManager)? = nil
     ) {
-        self.walletConnectFactory = walletConnectFactory ?? { _ in WalletConnectManager(store: InMemoryWalletConnectStore(), transport: { _ in nil }) }
+        self.walletConnectFactory = walletConnectFactory ?? { _ in WalletConnectManager(storage: WalletConnectStorage(directory: nil), projectID: nil, webSocketFactory: nil) }
         self.passwordCacheMinutes = passwordCacheMinutes ?? { PasswordCacheSettings.minutes() }
         self.backupSettings = backupSettings
         self.shieldedStoreFactory = shieldedStoreFactory ?? { _, _ in InMemoryShieldedWalletStore() }
@@ -807,7 +807,7 @@ final class WalletViewModel {
         }
         self.walletConnect = self.walletConnectFactory(directory)
         if startDApps {
-            Task { await walletConnect.start() }
+            Task { try? await walletConnect.start() }
         }
 
         passphraseCache.onChange = { [weak self] in self?.passphraseCacheRevision += 1 }
@@ -864,7 +864,7 @@ final class WalletViewModel {
         let start = startsDApps
         Task {
             await old.stop()
-            if start, self.walletConnect === fresh { await fresh.start() }
+            if start, self.walletConnect === fresh { try? await fresh.start() }
         }
     }
 

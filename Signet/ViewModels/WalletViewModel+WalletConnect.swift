@@ -55,7 +55,7 @@ extension WalletViewModel {
     /// The fee for a dApp's transaction, simulated on the session's Etherlink: a call that would
     /// revert fails here, before anything is signed.
     func estimateWalletConnect(_ request: WalletConnectManager.PendingRequest) async throws -> TransferEstimate {
-        guard case .sendTransaction(let call, _) = request.request else { throw ChainError.notALayer2Service }
+        guard let call = request.call else { throw ChainError.notALayer2Service }
         let (wallet, chain) = try context(for: request)
         return try await chainService(for: chain.network).estimateEVMCall(from: wallet, call: call)
     }
@@ -65,7 +65,7 @@ extension WalletViewModel {
     /// clears its recovery record (S15). An operation still waiting from this account is waited
     /// for first, as for Octez Connect dApps.
     func approveWalletConnect(_ request: WalletConnectManager.PendingRequest, estimate: TransferEstimate, passphrase: String?) async throws -> String {
-        guard case .sendTransaction(let call, _) = request.request else { throw ChainError.notALayer2Service }
+        guard let call = request.call else { throw ChainError.notALayer2Service }
         let (wallet, chain) = try context(for: request)
         guard let limits = estimate.limits else { throw SendViewModel.SendError.notEstimated }
         guard let signer = try signingKey(for: wallet, passphrase: passphrase) else { throw SendViewModel.SendError.noSecretKey }
@@ -74,53 +74,41 @@ extension WalletViewModel {
             _ = try await service.waitForConfirmation(of: previous.hash)
         }
         let sent = try await service.sendEVMCall(from: wallet, signer: signer, call: call, limits: limits)
-        guard let hash = EVMCall.transactionHash(forOperation: sent.hash) else { throw WalletConnectError.badSignature }
         if !sent.injected {
             // The reply was lost: the operation may or may not be in. Only a block can tell.
             do { _ = try await service.waitForConfirmation(of: sent.hash) } catch { throw WalletConnectError.unknownOutcome(sent.hash) }
         } else {
             Task { _ = try? await service.waitForConfirmation(of: sent.hash) }
         }
-        await walletConnect.respond(request, with: .success(.string(hash)))
-        return hash
+        return try await walletConnect.respondTransaction(request, operationHash: sent.hash)
     }
 
-    /// The digest a signing request asks for, worked out here from what the dApp sent.
+    /// Why a signing request cannot be signed, or `nil`. The library has already refused other
+    /// chains and other addresses; this checks the digest it worked out is there.
     func walletConnectDigest(_ request: WalletConnectManager.PendingRequest) throws -> Data {
-        switch request.request {
-        case .personalSign(let message, _):
-            return EVMSignature.personalMessageHash(message)
-        case .signTypedData(let json, _):
-            let typed = try EIP712(json: json)
-            if let chainID = typed.domainChainID, chainID != request.chain { throw WalletConnectError.wrongChain(chainID, expected: request.chain) }
-            return try typed.hash()
-        default:
-            throw ChainError.notALayer2Service
+        guard request.kind != .sendTransaction, let hex = request.digest, let digest = Data(hex: hex), digest.count == 32 else { throw ChainError.notALayer2Service }
+        if request.kind == .signTypedData, let chainID = request.domainChainId, chainID != request.chain {
+            throw WalletConnectError.wrongChain(chainID, expected: request.chain)
         }
+        return digest
     }
 
     /// Signs a `personal_sign` or `eth_signTypedData_v4` request as the alias's ERC-1271
-    /// verifier expects (`EVMSignature`) and answers the dApp with the signature, wrapped in
-    /// ERC-6492 while the alias has no code yet.
+    /// verifier expects: the key signs the 32-byte digest with no watermark (the
+    /// AliasForwarder checks it over `blake2b(digest)`, which is what a Tezos signer does), and
+    /// the library answers with the raw signature, ERC-6492-wrapped while the alias has no code.
     func signWalletConnect(_ request: WalletConnectManager.PendingRequest, passphrase: String?) async throws -> String {
         let (wallet, chain) = try context(for: request)
         guard wallet.keyKind.signsMessages else { throw WalletConnectError.cannotSignMessages(wallet.alias) }
         let digest = try walletConnectDigest(request)
         guard let signer = try signingKey(for: wallet, passphrase: passphrase) else { throw SendViewModel.SendError.noSecretKey }
         let signed = try await chainService(for: chain.network).signPayload(signer: signer, payloadHex: digest.hexString)
-        guard var signature = EVMSignature.rawSignature(signed.signature) else { throw WalletConnectError.badSignature }
-        if let node = chain.network.l2EVMRPCURL {
-            let code = try await evmCodeReader(node, request.alias)
-            if code == "0x" {
-                signature = EVMSignature.wrapForUnmaterializedAlias(signature: signature, account: wallet.address.value, publicKey: wallet.publicKey ?? signed.publicKey)
-            }
-        }
-        let answer = "0x" + signature.hexString
-        await walletConnect.respond(request, with: .success(.string(answer)))
-        return answer
+        var hasCode = true
+        if let node = chain.network.l2EVMRPCURL { hasCode = try await evmCodeReader(node, request.alias) != "0x" }
+        return try await walletConnect.respondSignature(request, signature: signed.signature, publicKey: wallet.publicKey ?? signed.publicKey, aliasHasCode: hasCode)
     }
 
     func rejectWalletConnect(_ request: WalletConnectManager.PendingRequest) async {
-        await walletConnect.respond(request, with: .failure(.requestRejected))
+        await walletConnect.respondError(request)
     }
 }
