@@ -523,7 +523,8 @@ automatic download is off by default. The updater is not started under the test 
   sent before the peer is dropped (the SDK's own `removePeer(peer, true)` drops first; many
   wallets send nothing, which leaves the dApp showing an account that no longer answers, as
   Devon pointed out). An undelivered message still drops the peer; Disconnect all tells every
-  peer first (`test/dapp-disconnect.cjs`). A disconnect the dApp sends is handled by the SDK,
+  peer first (`test/dapp-disconnect.cjs`). Live, 10 December 2026: TezInvaders paired from its
+  browser link without a sheet and showed itself disconnected when Signet disconnected it. A disconnect the dApp sends is handled by the SDK,
   which drops the peer and its grants; a wallet directory change stops the old client (aborting its
   queue) and builds a new manager on the new directory's storage (`dappStorageFactory`), so
   sessions never cross directories. **Budgets (S19):** `REQUEST_LIMITS` in the bridge (message
