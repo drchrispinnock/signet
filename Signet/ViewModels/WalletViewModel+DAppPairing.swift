@@ -100,6 +100,9 @@ extension WalletViewModel {
     private func watchFirstRequest(attempt: UUID, kind: DAppCodeKind) async {
         let clock = ContinuousClock()
         let deadline = clock.now + Self.dappFirstRequestWait
+        // A request the bridge refuses (or a relay error) only shows as a new `lastError`: say it
+        // here rather than leave the dashboard waiting for a request that will never open.
+        let errorBefore = dapps.lastError
         while clock.now < deadline {
             guard dappConnecting?.attempt == attempt else { return }
             switch kind {
@@ -107,6 +110,10 @@ extension WalletViewModel {
                 if dapps.current != nil { dappConnecting = nil; return }
                 if case .failed(let why) = dapps.pairing {
                     dappConnecting?.phase = .failed(why)
+                    return
+                }
+                if let error = dapps.lastError, error != errorBefore {
+                    dappConnecting?.phase = .failed(error)
                     return
                 }
             case .walletConnect:
