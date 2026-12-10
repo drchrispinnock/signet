@@ -981,8 +981,11 @@ automatic download is off by default. The updater is not started under the test 
   relay socket with a CryptoKit dApp. **Live, 10 December 2026:** Chris paired with metals.io
   through the real relay (Signet's own Reown project id, `Info.plist`) and signed its login
   message with the alias, both with a linked account (plain 64-byte signature) and with a fresh,
-  never-linked one (ERC-6492-wrapped); transactions (`eth_sendTransaction`) not yet exercised
-  live. Privy's own WalletConnect sign-in fails on Etherlink, apparently Privy's ERC-1271 chain
+  never-linked one (ERC-6492-wrapped). A transaction went through too: from the Etherlink
+  Blockscout explorer (explorer.etherlink.com, Write contract over WalletConnect), WXTZ
+  `approve(0x…01, 0)`, EVM tx `0xfa57e07d…`, status 1, `Approval` logged by WXTZ with the
+  alias as owner. dApps that check the alias's EVM balance first (metals.io) refuse before
+  asking: the alias's balance is always 0, which only Etherlink can change. Privy's own WalletConnect sign-in fails on Etherlink, apparently Privy's ERC-1271 chain
   gating (its accept-all diagnostic fails too), not Signet.
   **Move assets.** "Move assets…" (both menus, under Bridge, enabled by
   `WalletViewModel.canMoveAssets`) opens `MoveAssetsSheet`: From (an implicit account we can
