@@ -46,6 +46,21 @@ extension WalletViewModel {
         wallets.filter { $0.keyKind.canSign && $0.address.isUsableOnEtherlink && !$0.address.isContract }
     }
 
+    /// Whether `wallet`'s EVM alias exists on `chain`'s Etherlink yet. dApps can sign in with
+    /// an alias that does not exist (ERC-6492), but tez sent to it before then are stuck, so the
+    /// connection sheet warns and offers the link.
+    func walletConnectAliasStatus(for wallet: Wallet, on chain: WalletConnectChain) async throws -> EtherlinkAliasStatus {
+        try await chainService(for: chain.network).etherlinkAliasStatus(for: wallet.address)
+    }
+
+    func estimateWalletConnectLink(for wallet: Wallet, on chain: WalletConnectChain) async throws -> TransferEstimate {
+        try await estimateEtherlinkLink(for: wallet, on: chainService(for: chain.network))
+    }
+
+    func linkForWalletConnect(_ wallet: Wallet, on chain: WalletConnectChain, estimate: TransferEstimate, passphrase: String?) async throws {
+        _ = try await linkToEtherlink(wallet, on: chainService(for: chain.network), limits: estimate.limits, passphrase: passphrase)
+    }
+
     private func context(for request: WalletConnectManager.PendingRequest) throws -> (Wallet, WalletConnectChain) {
         guard let chain = walletConnectChains.first(where: { $0.chainID == request.chain }) else { throw WalletConnectError.layer2Off(request.chain) }
         guard let wallet = wallets.first(where: { $0.address.value == request.account && $0.keyKind.canSign }) else { throw WalletConnectError.notOurAccount }

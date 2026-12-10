@@ -168,7 +168,7 @@ struct ReceiveSheet: View {
                 EmptyView()
             }
         }
-        .frame(maxWidth: 360, minHeight: 244)
+        .frame(maxWidth: 360, minHeight: 244, alignment: .top)
     }
 
     private var note: String {

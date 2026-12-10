@@ -1517,6 +1517,11 @@ final class WalletViewModel {
     /// Michelson interface, S14: the estimate's limits are what the link is sent with).
     func estimateEtherlinkLink() async throws -> TransferEstimate {
         guard let wallet = selectedWallet, let chain = layer2Chain else { throw ChainError.noEtherlinkNode }
+        return try await estimateEtherlinkLink(for: wallet, on: chain)
+    }
+
+    /// The same for any account of ours on any Layer 2 service (WalletConnect sessions pick both).
+    func estimateEtherlinkLink(for wallet: Wallet, on chain: any ChainService) async throws -> TransferEstimate {
         guard wallet.address.isUsableOnEtherlink, wallet.keyKind.canSign else { throw SendViewModel.SendError.noSecretKey }
         return try await chain.estimateEtherlinkLink(from: wallet)
     }
@@ -1528,6 +1533,11 @@ final class WalletViewModel {
     /// still on a kernel older than Etherlink 8.0 (`EtherlinkAliasStatus.awaitingUpgrade`).
     func linkToEtherlink(limits: OperationLimits?, passphrase: String?) async throws -> (hash: String, level: Int) {
         guard let wallet = selectedWallet, let chain = layer2Chain else { throw ChainError.noEtherlinkNode }
+        return try await linkToEtherlink(wallet, on: chain, limits: limits, passphrase: passphrase)
+    }
+
+    /// The same for any account of ours on any Layer 2 service.
+    func linkToEtherlink(_ wallet: Wallet, on chain: any ChainService, limits: OperationLimits?, passphrase: String?) async throws -> (hash: String, level: Int) {
         guard let limits else { throw WalletError.notEstimated }
         guard wallet.address.isUsableOnEtherlink else { throw SendViewModel.SendError.noSecretKey }
         // Never link on a kernel older than Etherlink 8.0: it would make the old alias, which

@@ -290,3 +290,26 @@ struct WalletConnectSessionTests {
         #expect((try await answer(relay, topic: topic, key: key, id: 8)["error"] as? [String: Any])?["code"] as? Int == 4001)
     }
 }
+
+/// The connection sheet's check of the account's alias, and its link, for an account and an
+/// Etherlink that need not be the selected ones.
+@MainActor
+struct WalletConnectAliasTests {
+    @Test func checksAndLinksTheChosenAccountOnTheChosenEtherlink() async throws {
+        let other = Wallet(alias: "Bob", address: Address("tz1KqTpEZ7Yob7QbPE4Hy4Wo8fHG8LhKxZSx"), publicKey: nil, keyKind: .unencrypted)
+        let selected = Wallet(alias: "Alice", address: Address("tz1VSUr8wwNhLAzempoch5d6hLRiTh8Cjcjb"), publicKey: nil, keyKind: .unencrypted)
+        let store = InMemoryWalletStore()
+        try store.add(selected, locator: "unencrypted:edsk3gUfUPyBSfrS9CCgmCiQsTCHGkviBDusMxDJstFtojtc1zcpsh")
+        try store.add(other, locator: "unencrypted:edsk3gUfUPyBSfrS9CCgmCiQsTCHGkviBDusMxDJstFtojtc1zcpsh")
+        MockChainService.linkedAliases.remove(other.address)
+        let model = WalletViewModel(chain: MockChainService(), walletStore: store)
+        let chain = try #require(model.walletConnectChains.first { $0.chainID == 42793 })
+        let bob = try #require(model.walletConnectAccounts.first { $0.alias == "Bob" })
+
+        #expect(try await model.walletConnectAliasStatus(for: bob, on: chain) == .unlinked(evmAddress: EtherlinkAlias.address(for: other.address)))
+        let estimate = try await model.estimateWalletConnectLink(for: bob, on: chain)
+        #expect(estimate.fee == Decimal(string: "0.001291"))
+        try await model.linkForWalletConnect(bob, on: chain, estimate: estimate, passphrase: nil)
+        #expect(try await model.walletConnectAliasStatus(for: bob, on: chain).isLinked)
+    }
+}

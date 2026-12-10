@@ -116,9 +116,23 @@ struct WalletConnectProposalSheet: View {
     @State private var chainID: Int?
     @State private var error: String?
     @State private var isWorking = false
+    @State private var aliasState: AliasState = .checking
+    @State private var linkEstimate: TransferEstimate?
+    @State private var passphrase = ""
+
+    /// Whether the account's EVM alias exists on the chosen Etherlink yet.
+    enum AliasState: Equatable {
+        case checking
+        case linked
+        case unlinked(fee: Decimal?, unfunded: Bool, problem: String?)
+        case linking
+        case awaitingUpgrade
+        case unknown(String)
+    }
 
     private var chains: [WalletConnectChain] { model.walletConnectChains.filter { proposal.requestedChains.contains($0.chainID) } }
     private var account: Wallet? { model.walletConnectAccounts.first { $0.id == accountID } }
+    private var chain: WalletConnectChain? { chains.first { $0.chainID == chainID } ?? chains.first }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -144,6 +158,7 @@ struct WalletConnectProposalSheet: View {
                             Text((try? EVMAddress(EtherlinkAlias.address(for: account.address)))?.checksummed ?? "")
                                 .font(.callout.monospaced()).textSelection(.enabled)
                         }
+                        aliasNote
                     }
                 }
                 .formStyle(.grouped)
@@ -164,7 +179,7 @@ struct WalletConnectProposalSheet: View {
                     Button("Connect") { connect() }
                         .keyboardShortcut(.defaultAction)
                         .buttonStyle(.borderedProminent)
-                        .disabled(isWorking || account == nil)
+                        .disabled(isWorking || account == nil || aliasState == .awaitingUpgrade || aliasState == .linking)
                 }
             }
         }
@@ -174,6 +189,82 @@ struct WalletConnectProposalSheet: View {
             let usable = model.walletConnectAccounts
             accountID = usable.first { $0.id == model.selectedWallet?.id }?.id ?? usable.first?.id
             chainID = chains.first { $0.network.l2BaseName == model.network.name || $0.network.name.hasPrefix(model.network.name) }?.chainID ?? chains.first?.chainID
+        }
+        .task(id: "\(accountID ?? "")-\(chainID ?? 0)") { await checkAlias() }
+    }
+
+    /// An alias that does not exist on chain yet can sign in (the dApp checks an ERC-6492
+    /// signature), but tez sent to it before it exists are stuck: say so, and offer the link.
+    @ViewBuilder
+    private var aliasNote: some View {
+        let name = chain?.name ?? Brand.l2
+        switch aliasState {
+        case .checking:
+            HStack(spacing: 6) { ProgressView().controlSize(.mini); Text("Checking this address on \(name)…").font(.callout).foregroundStyle(.secondary) }
+        case .linked:
+            Label("This address exists on \(name): tez sent to it reach the account.", systemImage: "checkmark.circle")
+                .font(.callout).foregroundStyle(.green)
+        case .unlinked(let fee, let unfunded, let problem):
+            Label("This address does not exist on \(name) yet. The dApp can sign you in with it, but do not receive anything at it until it is linked: tez sent there before then would be stuck.", systemImage: "exclamationmark.triangle")
+                .font(.callout).foregroundStyle(.orange)
+            if unfunded {
+                Text("Linking costs a small fee in tez on \(name), and this account has none there. Use Bridge… to move a little across, then link it here or in Receive.")
+                    .font(.callout).foregroundStyle(.secondary)
+            } else if let account, account.keyKind.canSign {
+                if model.needsPassphrase(for: account) { PasswordField(model: model, wallet: account, text: $passphrase) }
+                Button(fee.map { "Link to \(name) (fee \(AssetBalance.format($0, symbol: "tz")))" } ?? "Link to \(name)") { link() }
+                    .disabled(fee == nil || (model.needsPassphrase(for: account) && passphrase.isEmpty) || isWorking)
+            }
+            if let problem { Text(problem).font(.callout).foregroundStyle(.red) }
+        case .linking:
+            HStack(spacing: 6) { ProgressView().controlSize(.mini); Text("Linking to \(name)…").font(.callout).foregroundStyle(.secondary) }
+            if account?.keyKind == .ledger { LedgerPromptLabel(text: "Confirm the link on your Ledger…") }
+        case .awaitingUpgrade:
+            Label("\(name) has not upgraded to Etherlink 8.0 yet, and the upgrade changes this account's EVM address. Connect once it has.", systemImage: "xmark.octagon")
+                .font(.callout).foregroundStyle(.red)
+        case .unknown(let message):
+            Text("Could not check this address on \(name): \(message)").font(.callout).foregroundStyle(.secondary)
+        }
+    }
+
+    private func checkAlias() async {
+        guard let account, let chain else { return }
+        aliasState = .checking
+        linkEstimate = nil
+        do {
+            switch try await model.walletConnectAliasStatus(for: account, on: chain) {
+            case .linked: aliasState = .linked
+            case .awaitingUpgrade: aliasState = .awaitingUpgrade
+            case .unlinked:
+                do {
+                    let estimate = try await model.estimateWalletConnectLink(for: account, on: chain)
+                    linkEstimate = estimate
+                    aliasState = .unlinked(fee: estimate.fee, unfunded: false, problem: nil)
+                } catch ChainError.cannotPayFee {
+                    aliasState = .unlinked(fee: nil, unfunded: true, problem: nil)
+                } catch {
+                    aliasState = .unlinked(fee: nil, unfunded: false, problem: "The link cannot be estimated: \(error.localizedDescription)")
+                }
+            }
+        } catch {
+            aliasState = .unknown(error.localizedDescription)
+        }
+    }
+
+    private func link() {
+        guard let account, let chain, let linkEstimate else { return }
+        let fee = linkEstimate.fee
+        aliasState = .linking
+        Task {
+            do {
+                try await model.linkForWalletConnect(account, on: chain, estimate: linkEstimate, passphrase: model.needsPassphrase(for: account) ? passphrase : nil)
+                passphrase = ""
+                await checkAlias()
+            } catch ChainError.cannotPayFee {
+                aliasState = .unlinked(fee: nil, unfunded: true, problem: nil)
+            } catch {
+                aliasState = .unlinked(fee: fee, unfunded: false, problem: error.localizedDescription)
+            }
         }
     }
 
