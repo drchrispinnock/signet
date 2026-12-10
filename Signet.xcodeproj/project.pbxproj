@@ -19,12 +19,14 @@
 		085B233AC77880DCA51C819A /* WalletViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5E264E393D7C759C2774CF1 /* WalletViewModel.swift */; };
 		08A411B770ABF211793F1F75 /* Blake2s.swift in Sources */ = {isa = PBXBuildFile; fileRef = D47811A27E6DCA933C13141F /* Blake2s.swift */; };
 		08CCFB1467F8E3B1DB2040BA /* UnshieldSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AECB242F13564C4E0715C4D /* UnshieldSheet.swift */; };
+		0AA878823A444365CB0CFD96 /* WalletConnectRelay.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4DE06DC854433001D2491D8 /* WalletConnectRelay.swift */; };
 		0CED335B769FC20C5E1FBF97 /* ChainServiceTestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37D1A33134A80A7023ED60D8 /* ChainServiceTestSupport.swift */; };
 		0D1CBA87D5C676173EF6E37B /* EncryptedKeyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 766EF1D905BA708A70AD1DC1 /* EncryptedKeyTests.swift */; };
 		0DC2DAF901DB2FA364724E8F /* RememberKeySheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C91E197F985BCEF1138D6E /* RememberKeySheet.swift */; };
 		0F90962F3088298AB95C35E0 /* EVMCall.swift in Sources */ = {isa = PBXBuildFile; fileRef = B465C437CF7BD55110A64D77 /* EVMCall.swift */; };
 		10516DDFD3C74F49D141E4A6 /* ActionButtonsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB238C502C752F4198363525 /* ActionButtonsView.swift */; };
 		106651053D6D3D7146E519CC /* Markua.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31E5FB64C56750FA8FF662CD /* Markua.swift */; };
+		115CDD0BF6AFE683B63AD250 /* WalletConnectManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0A70D29586439311D320760 /* WalletConnectManager.swift */; };
 		11CEF9E29CD3974441DD8264 /* NFTOperationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DEE882D55E1D1094B727BE6 /* NFTOperationTests.swift */; };
 		13354E2B7B8C14D263838D0A /* AssetBalance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82891C504DD66214B765AF83 /* AssetBalance.swift */; };
 		136DCBEB7EE445DAA6CE1869 /* MultisigService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D03CB66A944449D61F196B99 /* MultisigService.swift */; };
@@ -437,9 +439,11 @@
 		CD834C06F49658A295BADA09 /* AppStateStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStateStore.swift; sourceTree = "<group>"; };
 		D03CB66A944449D61F196B99 /* MultisigService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultisigService.swift; sourceTree = "<group>"; };
 		D062D03500558C6967CDE5F7 /* DomainReminderService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DomainReminderService.swift; sourceTree = "<group>"; };
+		D0A70D29586439311D320760 /* WalletConnectManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalletConnectManager.swift; sourceTree = "<group>"; };
 		D1386A6C986042437122AE94 /* ShieldSettingsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShieldSettingsSheet.swift; sourceTree = "<group>"; };
 		D47811A27E6DCA933C13141F /* Blake2s.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Blake2s.swift; sourceTree = "<group>"; };
 		D4940D1568DFE4D95E4DAF1D /* OctezConnectPairingDiagnostic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OctezConnectPairingDiagnostic.swift; sourceTree = "<group>"; };
+		D4DE06DC854433001D2491D8 /* WalletConnectRelay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalletConnectRelay.swift; sourceTree = "<group>"; };
 		D55C4D86A1145ACAF063447D /* WalletBackup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalletBackup.swift; sourceTree = "<group>"; };
 		D5C9D3B9E3472F14CFB602CD /* ShieldedAddressSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShieldedAddressSheet.swift; sourceTree = "<group>"; };
 		D7E378D0D006F0FB2F6DEC15 /* NodeStatusBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NodeStatusBar.swift; sourceTree = "<group>"; };
@@ -779,6 +783,8 @@
 				26EB7BB81FBD6E133CC3E8B2 /* TzKTService.swift */,
 				9DE59C3B2980EB51F7EBA4CD /* UpdaterService.swift */,
 				D55C4D86A1145ACAF063447D /* WalletBackup.swift */,
+				D0A70D29586439311D320760 /* WalletConnectManager.swift */,
+				D4DE06DC854433001D2491D8 /* WalletConnectRelay.swift */,
 				4E10999773090115B0585AAE /* WalletDirectorySettings.swift */,
 				B8B591F4ED8860E9761BCAEC /* WalletStore.swift */,
 				8C2BD19AEA6D61E61FF350B8 /* XMSSAuthTree.swift */,
@@ -1075,6 +1081,8 @@
 				9384F5734C7FA30F1AAAF719 /* Wallet.swift in Sources */,
 				CB80BBF7F6376C6654FF32D6 /* WalletBackup.swift in Sources */,
 				01C902AF3A20127E2B511C86 /* WalletConnect.swift in Sources */,
+				115CDD0BF6AFE683B63AD250 /* WalletConnectManager.swift in Sources */,
+				0AA878823A444365CB0CFD96 /* WalletConnectRelay.swift in Sources */,
 				37B260A3EAD5C2E0004BF012 /* WalletDirectorySettings.swift in Sources */,
 				FDCC5A239632D223F09CE02A /* WalletHeaderView.swift in Sources */,
 				187F8A19861109D189ACEEA7 /* WalletHomeView.swift in Sources */,

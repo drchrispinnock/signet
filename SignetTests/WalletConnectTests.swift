@@ -145,3 +145,182 @@ struct WalletConnectProposalTests {
         }
     }
 }
+
+/// A relay that records what the wallet publishes; the test plays the dApp.
+final class FakeWalletConnectTransport: WalletConnectTransport, @unchecked Sendable {
+    struct Published: Equatable { let topic: String; let message: String; let tag: Int }
+    struct Approval: Equatable { let pairingTopic: String; let sessionTopic: String; let proposalResponse: String; let settlement: String }
+
+    let deliveries: AsyncStream<WalletConnectDelivery>
+    private let continuation: AsyncStream<WalletConnectDelivery>.Continuation
+    private let lock = NSLock()
+    private var _published: [Published] = []
+    private var _subscribed: [String] = []
+    private var _approvals: [Approval] = []
+    var published: [Published] { lock.withLock { _published } }
+    var subscribed: [String] { lock.withLock { _subscribed } }
+    var approvals: [Approval] { lock.withLock { _approvals } }
+
+    init() { (deliveries, continuation) = AsyncStream.makeStream() }
+
+    func start(topics: [String]) async { lock.withLock { _subscribed += topics } }
+    func stop() async {}
+    func subscribe(_ topic: String) async throws { lock.withLock { _subscribed.append(topic) } }
+    func unsubscribe(_ topic: String) async {}
+    func publish(topic: String, message: String, tag: Int, ttl: Int, prompt: Bool) async throws {
+        lock.withLock { _published.append(Published(topic: topic, message: message, tag: tag)) }
+    }
+    func approveSession(pairingTopic: String, sessionTopic: String, proposalResponse: String, settlement: String) async throws {
+        lock.withLock { _approvals.append(Approval(pairingTopic: pairingTopic, sessionTopic: sessionTopic, proposalResponse: proposalResponse, settlement: settlement)) }
+    }
+}
+
+@MainActor
+struct WalletConnectManagerTests {
+    let pairingKey = Data(repeating: 0x5a, count: 32)
+    let dAppKey = Curve25519.KeyAgreement.PrivateKey()
+    let account = Address("tz1VSUr8wwNhLAzempoch5d6hLRiTh8Cjcjb")
+
+    var pairingTopic: String { WalletConnect.topic(for: pairingKey) }
+    var uri: String { "wc:\(pairingTopic)@2?relay-protocol=irn&symKey=\(pairingKey.hexString)" }
+
+    func deliver(_ manager: WalletConnectManager, _ message: WalletConnect.RPC, topic: String, key: Data) async throws {
+        await manager.handle(WalletConnectDelivery(topic: topic, message: try WalletConnect.seal(message.data, symKey: key), tag: 0))
+    }
+
+    func proposal(id: Int64 = 1001, chains: [String] = ["eip155:42793", "eip155:1"]) -> WalletConnect.RPC {
+        .request(id: id, method: "wc_sessionPropose", params: .object([
+            "proposer": .object(["publicKey": .string(dAppKey.publicKey.rawRepresentation.hexString),
+                                 "metadata": .object(["name": .string("Swap"), "url": .string("https://swap.example")])]),
+            "requiredNamespaces": .object([:]),
+            "optionalNamespaces": .object(["eip155": .object(["chains": .array(chains.map(JSONValue.string)), "methods": .array([.string("eth_sendTransaction")])])]),
+            "relays": .array([.object(["protocol": .string("irn")])]),
+        ]))
+    }
+
+    /// Pairs, receives the proposal, approves it; returns the session key the dApp derives.
+    func connect(_ manager: WalletConnectManager, _ transport: FakeWalletConnectTransport) async throws -> (topic: String, key: Data) {
+        try await manager.pair(uri)
+        #expect(transport.subscribed.contains(pairingTopic))
+        try await deliver(manager, proposal(), topic: pairingTopic, key: pairingKey)
+        let waiting = try #require(manager.proposals.first)
+        #expect(waiting.metadata.name == "Swap")
+        try await manager.approve(waiting, account: account, chainID: 42793)
+        #expect(manager.proposals.isEmpty)
+
+        let approval = try #require(transport.approvals.first)
+        #expect(approval.pairingTopic == pairingTopic)
+        let response = try WalletConnect.RPC.parse(try WalletConnect.open(approval.proposalResponse, symKey: pairingKey))
+        guard case .result(1001, let result) = response, let walletKey = result["responderPublicKey"]?.stringValue else {
+            Issue.record("bad proposal response \(response)")
+            throw WalletConnect.Failure.badMessage
+        }
+        let sessionKey = try WalletConnect.sessionKey(privateKey: dAppKey, peerPublicKey: walletKey)
+        #expect(WalletConnect.topic(for: sessionKey) == approval.sessionTopic)
+        let settle = try WalletConnect.RPC.parse(try WalletConnect.open(approval.settlement, symKey: sessionKey))
+        guard case .request(let settleID, "wc_sessionSettle", let params) = settle else { Issue.record("no settlement"); throw WalletConnect.Failure.badMessage }
+        let alias = EtherlinkAlias.address(for: account)
+        #expect(params["namespaces"]?["eip155"]?["accounts"] == .array([.string("eip155:42793:\(alias)")]))
+        #expect(params["controller"]?["metadata"]?["name"]?.stringValue == "Signet")
+        #expect(manager.sessions.first?.acknowledged == false)
+        try await deliver(manager, .result(id: settleID, result: .bool(true)), topic: approval.sessionTopic, key: sessionKey)
+        #expect(manager.sessions.first?.acknowledged == true)
+        return (approval.sessionTopic, sessionKey)
+    }
+
+    func reply(_ transport: FakeWalletConnectTransport, topic: String, key: Data) throws -> WalletConnect.RPC {
+        let last = try #require(transport.published.last { $0.topic == topic })
+        return try WalletConnect.RPC.parse(try WalletConnect.open(last.message, symKey: key))
+    }
+
+    func sessionRequest(_ id: Int64, _ method: String, _ params: JSONValue, chain: String = "eip155:42793") -> WalletConnect.RPC {
+        .request(id: id, method: "wc_sessionRequest", params: .object(["request": .object(["method": .string(method), "params": params]), "chainId": .string(chain)]))
+    }
+
+    @Test func pairsApprovesAndAnswersRequests() async throws {
+        let transport = FakeWalletConnectTransport()
+        let store = InMemoryWalletConnectStore()
+        let manager = WalletConnectManager(store: store, transport: { _ in transport })
+        let (topic, key) = try await connect(manager, transport)
+        let alias = EtherlinkAlias.address(for: account)
+
+        try await deliver(manager, sessionRequest(1, "eth_chainId", .array([])), topic: topic, key: key)
+        #expect(try reply(transport, topic: topic, key: key) == .result(id: 1, result: .string("0xa729")))
+        try await deliver(manager, sessionRequest(2, "eth_accounts", .array([])), topic: topic, key: key)
+        #expect(try reply(transport, topic: topic, key: key) == .result(id: 2, result: .array([.string(alias)])))
+        #expect(transport.published.last?.tag == 1109)
+
+        // A chain outside the session, another account, an unknown method.
+        try await deliver(manager, sessionRequest(3, "eth_chainId", .array([]), chain: "eip155:1"), topic: topic, key: key)
+        guard case .error(3, 4902, _) = try reply(transport, topic: topic, key: key) else { Issue.record("chain not refused"); return }
+        try await deliver(manager, sessionRequest(4, "personal_sign", .array([.string("0x01"), .string("0x" + String(repeating: "1", count: 40))])), topic: topic, key: key)
+        guard case .error(4, 4100, _) = try reply(transport, topic: topic, key: key) else { Issue.record("other account not refused"); return }
+        try await deliver(manager, sessionRequest(5, "eth_sign", .array([])), topic: topic, key: key)
+        guard case .error(5, 4200, _) = try reply(transport, topic: topic, key: key) else { Issue.record("eth_sign not refused"); return }
+        #expect(manager.requests.isEmpty)
+
+        // A transaction waits for the user, and the answer goes back with its id.
+        try await deliver(manager, sessionRequest(6, "eth_sendTransaction", .array([.object([
+            "from": .string(alias), "to": .string("0x" + String(repeating: "2", count: 40)), "value": .string("0xde0b6b3a7640000"),
+        ])])), topic: topic, key: key)
+        let waiting = try #require(manager.requests.first)
+        guard case .sendTransaction(let call, _) = waiting.request else { Issue.record("not a send"); return }
+        #expect(call.mutez == 1_000_000)
+        #expect(waiting.peer.name == "Swap")
+        await manager.respond(waiting, with: .success(.string("0xabc")))
+        #expect(manager.requests.isEmpty)
+        #expect(try reply(transport, topic: topic, key: key) == .result(id: 6, result: .string("0xabc")))
+
+        // The same delivery twice is handled once.
+        let duplicate = WalletConnectDelivery(topic: topic, message: try WalletConnect.seal(sessionRequest(7, "eth_sendTransaction", .array([.object([
+            "to": .string("0x" + String(repeating: "2", count: 40)),
+        ])])).data, symKey: key), tag: 1108)
+        await manager.handle(duplicate)
+        await manager.handle(duplicate)
+        #expect(manager.requests.count == 1)
+
+        // Saved, and read back by a new manager.
+        let reloaded = WalletConnectManager(store: store, transport: { _ in transport })
+        #expect(reloaded.sessions.map(\.topic) == [topic])
+        #expect(store.load()?.sessions.first?.alias == alias)
+
+        // The dApp disconnects.
+        try await deliver(manager, .request(id: 8, method: "wc_sessionDelete", params: .object(["code": .number(6000), "message": .string("bye")])), topic: topic, key: key)
+        #expect(manager.sessions.isEmpty)
+        #expect(manager.requests.isEmpty)
+    }
+
+    @Test func refusesProposalsItCannotServeAndDisconnects() async throws {
+        let transport = FakeWalletConnectTransport()
+        let manager = WalletConnectManager(store: InMemoryWalletConnectStore(), transport: { _ in transport })
+        try await manager.pair(uri)
+        try await deliver(manager, proposal(id: 2002, chains: ["eip155:1"]), topic: pairingTopic, key: pairingKey)
+        let proposal = try #require(manager.proposals.first)
+        await #expect(throws: WalletConnect.ErrorReply.unsupportedChains) { try await manager.approve(proposal, account: account, chainID: 42793) }
+        #expect(manager.proposals.isEmpty)
+        #expect(try reply(transport, topic: pairingTopic, key: pairingKey) == .error(id: 2002, code: 5100, message: "Unsupported chains."))
+        #expect(transport.published.last?.tag == 1120)
+
+        try await deliver(manager, self.proposal(id: 2003), topic: pairingTopic, key: pairingKey)
+        let second = try #require(manager.proposals.first)
+        await manager.reject(second)
+        #expect(try reply(transport, topic: pairingTopic, key: pairingKey) == .error(id: 2003, code: 5000, message: "User rejected."))
+
+        try await deliver(manager, self.proposal(id: 2004), topic: pairingTopic, key: pairingKey)
+        try await manager.approve(try #require(manager.proposals.first), account: account, chainID: 42793)
+        let session = try #require(manager.sessions.first)
+        await manager.disconnect(session)
+        #expect(manager.sessions.isEmpty)
+        let deleted = try WalletConnect.RPC.parse(try WalletConnect.open(try #require(transport.published.last).message, symKey: try #require(Data(hex: session.symKey))))
+        guard case .request(_, "wc_sessionDelete", let params) = deleted else { Issue.record("no delete"); return }
+        #expect(params["code"]?.intValue == 6000)
+    }
+
+    @Test func refusesAnExpiredCodeAndWorksWithoutAProjectID() async throws {
+        let manager = WalletConnectManager(store: InMemoryWalletConnectStore(), transport: { _ in nil })
+        #expect(!manager.isConfigured)
+        await #expect(throws: WalletConnectRelayError.noProjectID) { try await manager.pair(uri) }
+        let configured = WalletConnectManager(store: InMemoryWalletConnectStore(), transport: { _ in FakeWalletConnectTransport() })
+        await #expect(throws: WalletConnect.Failure.expired) { try await configured.pair(uri + "&expiryTimestamp=1000") }
+    }
+}
