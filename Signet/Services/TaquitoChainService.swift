@@ -279,6 +279,26 @@ struct TaquitoChainService: ChainService {
         return sent
     }
 
+    // MARK: EVM calls, on the Layer 2 service
+
+    func estimateEVMCall(from wallet: Wallet, call: EVMCall) async throws -> TransferEstimate {
+        guard network.layerNumber == 2 else { throw ChainError.notALayer2Service }
+        let publicKey = try Self.publicKeyArgument(for: wallet)
+        try await verifyChain()
+        let result = try await TaquitoBridge.BridgeError.typed { try await bridge.call("estimateEvmCall", [network.rpcURL.absoluteString, wallet.address.value, publicKey, Network.etherlinkGateway.value, call.to, call.data, String(call.mutez)], timeout: 120) }
+        return try Self.estimate(from: result)
+    }
+
+    func sendEVMCall(from wallet: Wallet, signer: SigningKey, call: EVMCall, limits: OperationLimits) async throws -> SentOperation {
+        guard network.layerNumber == 2 else { throw ChainError.notALayer2Service }
+        try await verifyChain()
+        let result = try await signing { try await bridge.sign("sendEvmCall", [network.rpcURL.absoluteString, signer.bridgeSpec, Network.etherlinkGateway.value, call.to, call.data, String(call.mutez), limits.json]) }
+        guard let sent = SentOperation(result) else {
+            throw TaquitoBridge.BridgeError.javaScript("unexpected EVM call payload: \(String(describing: result))")
+        }
+        return sent
+    }
+
     // MARK: Etherlink withdrawals, on the Layer 2 service
 
     func estimateEtherlinkWithdrawal(from wallet: Wallet, amount: Decimal) async throws -> TransferEstimate {
