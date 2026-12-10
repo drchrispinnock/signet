@@ -31,6 +31,8 @@
 	<string>Signet uses the camera to scan QR codes, and crypto exchanges may need it to verify your identity when you buy tez.</string>
 	<key>NSCameraUseContinuityCameraDeviceType</key>
 	<true/>
+	<key>SignetWalletConnectProjectID</key>
+	<string></string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Crypto exchanges may need your microphone during identity verification when you buy tez.</string>
 	<key>CFBundleDevelopmentRegion</key>

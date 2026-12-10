@@ -27,6 +27,12 @@ struct WalletConnectProtocolTests {
         #expect(!WalletConnect.PairingURI.looksLike("signet://?type=tzip10&data=abc"))
     }
 
+    @Test func scanQRCodeKnowsAWalletConnectCode() {
+        let uri = "wc:7f6e504bfad60b485450578e05678ed3e8e8c4751d3c6160be17160d63ec90f9@2?relay-protocol=irn&symKey=587d5484ce2a2a6ee3ba1962fdd7e8588e06200c46823bd18fbd67def96ad303"
+        #expect(QRPayload.classify(uri) == .walletConnect(uri))
+        #expect(QRPayload.classify("tz1VSUr8wwNhLAzempoch5d6hLRiTh8Cjcjb") == .address(Address("tz1VSUr8wwNhLAzempoch5d6hLRiTh8Cjcjb")))
+    }
+
     @Test func derivesTheSessionKeyAndTopicAsNobleDoes() throws {
         let a = try Curve25519.KeyAgreement.PrivateKey(rawRepresentation: Data(repeating: 0x11, count: 32))
         let b = try Curve25519.KeyAgreement.PrivateKey(rawRepresentation: Data(repeating: 0x22, count: 32))
@@ -322,5 +328,100 @@ struct WalletConnectManagerTests {
         await #expect(throws: WalletConnectRelayError.noProjectID) { try await manager.pair(uri) }
         let configured = WalletConnectManager(store: InMemoryWalletConnectStore(), transport: { _ in FakeWalletConnectTransport() })
         await #expect(throws: WalletConnect.Failure.expired) { try await configured.pair(uri + "&expiryTimestamp=1000") }
+    }
+}
+
+/// The model's side: carrying out what a session asks for, on the mock chain.
+@MainActor
+struct WalletConnectModelTests {
+    let pairingKey = Data(repeating: 0x6b, count: 32)
+    let dAppKey = Curve25519.KeyAgreement.PrivateKey()
+    let account = Wallet(alias: "Alice", address: Address("tz1VSUr8wwNhLAzempoch5d6hLRiTh8Cjcjb"), publicKey: "edpkuBknW28nW72KG6RoHtYW7p12T6GKc7nAbwYX5m8Wd9sDVC9yav", keyKind: .unencrypted)
+
+    func model(_ transport: FakeWalletConnectTransport, materialized: Bool) -> WalletViewModel {
+        let store = InMemoryWalletStore()
+        try? store.add(account, locator: "unencrypted:edsk3gUfUPyBSfrS9CCgmCiQsTCHGkviBDusMxDJstFtojtc1zcpsh")
+        let model = WalletViewModel(chain: MockChainService(), walletStore: store,
+                                    walletConnectFactory: { _ in WalletConnectManager(store: InMemoryWalletConnectStore(), transport: { _ in transport }) })
+        model.evmCodeReader = { _, _ in materialized ? "0xef0100ff00000000000000000000000000000000ffff08" : "0x" }
+        return model
+    }
+
+    /// Pairs and approves on Etherlink mainnet; returns the session topic and key as the dApp has them.
+    func session(_ model: WalletViewModel, _ transport: FakeWalletConnectTransport) async throws -> (String, Data) {
+        let topic = WalletConnect.topic(for: pairingKey)
+        try await model.walletConnect.pair("wc:\(topic)@2?relay-protocol=irn&symKey=\(pairingKey.hexString)")
+        let proposal = WalletConnect.RPC.request(id: 77, method: "wc_sessionPropose", params: .object([
+            "proposer": .object(["publicKey": .string(dAppKey.publicKey.rawRepresentation.hexString), "metadata": .object(["name": .string("Lend")])]),
+            "optionalNamespaces": .object(["eip155": .object(["chains": .array([.string("eip155:42793")])])]),
+        ]))
+        await model.walletConnect.handle(WalletConnectDelivery(topic: topic, message: try WalletConnect.seal(proposal.data, symKey: pairingKey), tag: 1100))
+        #expect(model.walletConnectChains.contains { $0.chainID == 42793 })
+        #expect(model.walletConnectAccounts.map(\.alias) == ["Alice"])
+        guard case .proposal(let waiting) = try #require(model.walletConnect.current) else { Issue.record("no proposal"); throw WalletConnect.Failure.badMessage }
+        try await model.walletConnect.approve(waiting, account: account.address, chainID: 42793)
+        let approval = try #require(transport.approvals.last)
+        let response = try WalletConnect.RPC.parse(try WalletConnect.open(approval.proposalResponse, symKey: pairingKey))
+        guard case .result(_, let result) = response, let key = result["responderPublicKey"]?.stringValue else { throw WalletConnect.Failure.badMessage }
+        return (approval.sessionTopic, try WalletConnect.sessionKey(privateKey: dAppKey, peerPublicKey: key))
+    }
+
+    func ask(_ model: WalletViewModel, topic: String, key: Data, id: Int64, method: String, params: JSONValue) async throws -> WalletConnectManager.PendingRequest {
+        let message = WalletConnect.RPC.request(id: id, method: "wc_sessionRequest", params: .object([
+            "request": .object(["method": .string(method), "params": params]), "chainId": .string("eip155:42793"),
+        ]))
+        await model.walletConnect.handle(WalletConnectDelivery(topic: topic, message: try WalletConnect.seal(message.data, symKey: key), tag: 1108))
+        guard case .request(let request) = try #require(model.walletConnect.current) else { Issue.record("no request"); throw WalletConnect.Failure.badMessage }
+        return request
+    }
+
+    func answer(_ transport: FakeWalletConnectTransport, topic: String, key: Data) throws -> WalletConnect.RPC {
+        try WalletConnect.RPC.parse(try WalletConnect.open(try #require(transport.published.last { $0.topic == topic }).message, symKey: key))
+    }
+
+    @Test func sendsADAppTransactionAndAnswersTheEVMHash() async throws {
+        let transport = FakeWalletConnectTransport()
+        let model = model(transport, materialized: true)
+        let (topic, key) = try await session(model, transport)
+        let alias = EtherlinkAlias.address(for: account.address)
+        let request = try await ask(model, topic: topic, key: key, id: 1, method: "eth_sendTransaction", params: .array([.object([
+            "from": .string(alias), "to": .string("0x" + String(repeating: "3", count: 40)), "data": .string("0xa9059cbb" + String(repeating: "0", count: 128)), "value": .string("0x0"),
+        ])]))
+        let estimate = try await model.estimateWalletConnect(request)
+        #expect(estimate.fee == Decimal(string: "0.0013"))
+        let hash = try await model.approveWalletConnect(request, estimate: estimate, passphrase: nil)
+        #expect(hash == EVMCall.transactionHash(forOperation: MockChainService.mockEVMCallHash))
+        #expect(try answer(transport, topic: topic, key: key) == .result(id: 1, result: .string(hash)))
+        #expect(model.walletConnect.current == nil)
+    }
+
+    @Test func signsPersonalMessagesForTheAliasVerifier() async throws {
+        let transport = FakeWalletConnectTransport()
+        let model = model(transport, materialized: true)
+        let (topic, key) = try await session(model, transport)
+        let alias = EtherlinkAlias.address(for: account.address)
+        let request = try await ask(model, topic: topic, key: key, id: 2, method: "personal_sign", params: .array([.string("0x68656c6c6f20776f726c64"), .string(alias)]))
+        #expect(try model.walletConnectDigest(request).hexString == "d9eba16ed0ecae432b71fe008c98cc872bb4cc214d3220a36f365326cf807d68")
+        let signature = try await model.signWalletConnect(request, passphrase: nil)
+        // The mock signs a digest as the digest twice: 64 raw bytes, no wrapping once materialized.
+        #expect(signature == "0x" + String(repeating: "d9eba16ed0ecae432b71fe008c98cc872bb4cc214d3220a36f365326cf807d68", count: 2))
+        #expect(try answer(transport, topic: topic, key: key) == .result(id: 2, result: .string(signature)))
+    }
+
+    @Test func wrapsSignaturesUntilTheAliasExistsAndChecksTypedDataChains() async throws {
+        let transport = FakeWalletConnectTransport()
+        let model = model(transport, materialized: false)
+        let (topic, key) = try await session(model, transport)
+        let alias = EtherlinkAlias.address(for: account.address)
+        let request = try await ask(model, topic: topic, key: key, id: 3, method: "personal_sign", params: .array([.string("0x01"), .string(alias)]))
+        let signature = try await model.signWalletConnect(request, passphrase: nil)
+        #expect(signature.hasSuffix(String(repeating: "6492", count: 16)))
+        #expect(signature.contains(Data("tz1VSUr8wwNhLAzempoch5d6hLRiTh8Cjcjb".utf8).hexString))
+
+        let typed = #"{"types":{"EIP712Domain":[{"name":"chainId","type":"uint256"}],"M":[{"name":"x","type":"uint256"}]},"primaryType":"M","domain":{"chainId":1},"message":{"x":1}}"#
+        let wrongChain = try await ask(model, topic: topic, key: key, id: 4, method: "eth_signTypedData_v4", params: .array([.string(alias), .string(typed)]))
+        #expect(throws: WalletConnectError.wrongChain(1, expected: 42793)) { try model.walletConnectDigest(wrongChain) }
+        await model.rejectWalletConnect(wrongChain)
+        guard case .error(4, 4001, _) = try answer(transport, topic: topic, key: key) else { Issue.record("not rejected"); return }
     }
 }

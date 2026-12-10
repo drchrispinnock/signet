@@ -1,0 +1,374 @@
+import SwiftUI
+
+/// Pair with an EVM dApp by pasting (or scanning) its WalletConnect code, and manage sessions.
+/// The account acts on Etherlink's EVM side as its alias; every transaction and signature the
+/// dApp asks for comes up in `WalletConnectRequestSheet` for approval.
+struct WalletConnectSheet: View {
+    @Bindable var model: WalletViewModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var code = ""
+    @State private var message: String?
+    @State private var isError = false
+
+    private var manager: WalletConnectManager { model.walletConnect }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 10) {
+                Image(Brand.l2Logo).resizable().scaledToFit().frame(width: 32, height: 32)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("EVM dApps").font(.title2.weight(.semibold))
+                    Text("WalletConnect, on \(Brand.l2)'s EVM side").font(.callout).foregroundStyle(.secondary)
+                }
+            }
+            if !manager.isConfigured {
+                Label("This build of Signet has no WalletConnect project id, so it cannot reach the WalletConnect relay.", systemImage: "exclamationmark.triangle")
+                    .font(.callout).foregroundStyle(.orange)
+            } else if !model.canUseWalletConnect {
+                Label("Turn on Layer 2 for Mainnet or Shadownet in Networks to use EVM dApps.", systemImage: "info.circle")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+
+            Form {
+                Section {
+                    // Masked like the Octez Connect code: whoever holds it can answer the dApp.
+                    SecureField("WalletConnect code", text: $code, prompt: Text("Paste the wc: code from the dApp"))
+                        .font(.callout.monospaced())
+                        .autocorrectionDisabled()
+                    Text("In the dApp choose WalletConnect, then copy the link under the QR code (or scan the code with Scan QR code). The dApp sees your account as its \(Brand.l2) EVM address.")
+                        .font(.callout).foregroundStyle(.secondary)
+                    HStack {
+                        if manager.isPairing { ProgressView().controlSize(.small) }
+                        if let message { Text(message).font(.callout).foregroundStyle(isError ? .red : .secondary) }
+                        Spacer()
+                        Button("Connect") { pair(code) }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || manager.isPairing || !manager.isConfigured)
+                    }
+                }
+
+                Section("Connected EVM dApps") {
+                    if manager.sessions.isEmpty {
+                        Text("None yet.").foregroundStyle(.secondary)
+                    } else {
+                        ForEach(manager.sessions) { session in
+                            HStack(spacing: 10) {
+                                DAppIconView(url: session.peer.icons.first.flatMap(URL.init(string:)), size: 28)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(session.peer.name)
+                                    Text(sessionDetail(session)).font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Button("Disconnect") { Task { await manager.disconnect(session) } }
+                            }
+                        }
+                    }
+                }
+            }
+            .formStyle(.grouped)
+            .frame(height: 340)
+
+            HStack {
+                Spacer()
+                Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(20)
+        .frame(width: 520)
+        .onAppear {
+            if let pending = model.pendingWalletConnectURI {
+                model.pendingWalletConnectURI = nil
+                code = pending
+                pair(pending)
+            }
+        }
+        // A proposal opens its own sheet, and only one sheet can be up: make way for it.
+        .onChange(of: manager.proposals.count) { _, count in if count > 0 { dismiss() } }
+    }
+
+    private func sessionDetail(_ session: WalletConnectState.Session) -> String {
+        let account = model.wallets.first { $0.address.value == session.account }?.alias ?? session.account
+        let chain = model.walletConnectChains.first { $0.chainID == session.chain }?.name ?? "chain \(session.chain)"
+        let host = session.peer.host.map { "\($0) · " } ?? ""
+        return "\(host)\(account) as \((try? EVMAddress(session.alias))?.shortened ?? session.alias) · \(chain)"
+    }
+
+    private func pair(_ text: String) {
+        message = "Waiting for the dApp…"
+        isError = false
+        Task {
+            do {
+                try await manager.pair(text)
+                message = "Paired. The dApp's request will open next."
+            } catch {
+                message = error.localizedDescription
+                isError = true
+            }
+        }
+    }
+}
+
+/// A dApp asks to connect: which account it gets, on which Etherlink chain.
+struct WalletConnectProposalSheet: View {
+    @Bindable var model: WalletViewModel
+    let proposal: WalletConnect.Proposal
+    @State private var accountID: String?
+    @State private var chainID: Int?
+    @State private var error: String?
+    @State private var isWorking = false
+
+    private var chains: [WalletConnectChain] { model.walletConnectChains.filter { proposal.requestedEVMChains.contains($0.chainID) } }
+    private var account: Wallet? { model.walletConnectAccounts.first { $0.id == accountID } }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            WalletConnectHeader(metadata: proposal.metadata, title: "Connect to \(proposal.metadata.name)")
+            if chains.isEmpty {
+                Text(noChainText).font(.callout).foregroundStyle(.secondary)
+            } else if model.walletConnectAccounts.isEmpty {
+                Text("Signet has no tz1, tz2 or tz3 account it can sign for. Create or import one first.").font(.callout).foregroundStyle(.secondary)
+            } else {
+                Form {
+                    Picker("Account", selection: $accountID) {
+                        ForEach(model.walletConnectAccounts) { wallet in Text(wallet.alias).tag(Optional(wallet.id)) }
+                    }
+                    if chains.count > 1 {
+                        Picker("Network", selection: $chainID) {
+                            ForEach(chains) { chain in Text(chain.name).tag(Optional(chain.chainID)) }
+                        }
+                    } else if let chain = chains.first {
+                        LabeledContent("Network", value: chain.name)
+                    }
+                    if let account {
+                        LabeledContent("Seen as") {
+                            Text((try? EVMAddress(EtherlinkAlias.address(for: account.address)))?.checksummed ?? "")
+                                .font(.callout.monospaced()).textSelection(.enabled)
+                        }
+                    }
+                }
+                .formStyle(.grouped)
+                .scrollDisabled(true)
+                Text("The dApp will see this account's \(Brand.l2) EVM address. It can ask you to send transactions and sign messages; each one waits for your approval here. Transactions are paid in tez from the account on \(Brand.l2).")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            if let error { Text(error).font(.callout).foregroundStyle(.red) }
+            HStack {
+                if isWorking { ProgressView().controlSize(.small) }
+                Spacer()
+                Button("Reject", role: .cancel) {
+                    Task { await model.walletConnect.reject(proposal, reply: chains.isEmpty ? .unsupportedChains : .userRejected) }
+                }
+                .keyboardShortcut(.cancelAction)
+                .disabled(isWorking)
+                if !chains.isEmpty && !model.walletConnectAccounts.isEmpty {
+                    Button("Connect") { connect() }
+                        .keyboardShortcut(.defaultAction)
+                        .buttonStyle(.borderedProminent)
+                        .disabled(isWorking || account == nil)
+                }
+            }
+        }
+        .padding(20)
+        .frame(width: 520)
+        .onAppear {
+            let usable = model.walletConnectAccounts
+            accountID = usable.first { $0.id == model.selectedWallet?.id }?.id ?? usable.first?.id
+            chainID = chains.first { $0.network.l2BaseName == model.network.name || $0.network.name.hasPrefix(model.network.name) }?.chainID ?? chains.first?.chainID
+        }
+    }
+
+    private var noChainText: String {
+        if model.walletConnectChains.isEmpty { return "Layer 2 is off for every network. Turn it on in Networks, then connect again." }
+        let offered = model.walletConnectChains.map(\.name).joined(separator: " or ")
+        return "\(proposal.metadata.name) does not offer \(offered). Choose \(Brand.l2) in the dApp's network list and connect again."
+    }
+
+    private func connect() {
+        guard let account, let chainID = chainID ?? chains.first?.chainID else { return }
+        isWorking = true
+        error = nil
+        Task {
+            defer { isWorking = false }
+            do { try await model.walletConnect.approve(proposal, account: account.address, chainID: chainID) }
+            catch { self.error = error.localizedDescription }
+        }
+    }
+}
+
+/// A dApp's transaction or signing request, for approval.
+struct WalletConnectRequestSheet: View {
+    @Bindable var model: WalletViewModel
+    let request: WalletConnectManager.PendingRequest
+    @State private var estimate: TransferEstimate?
+    @State private var estimateError: String?
+    @State private var passphrase = ""
+    @State private var error: String?
+    @State private var isWorking = false
+    @State private var showsData = false
+
+    private var wallet: Wallet? { model.wallets.first { $0.address.value == request.account } }
+    private var chain: WalletConnectChain? { model.walletConnectChains.first { $0.chainID == request.chain } }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            WalletConnectHeader(metadata: request.peer, title: title)
+            Form {
+                LabeledContent("Account") {
+                    HStack(spacing: 6) {
+                        Text(wallet?.alias ?? request.account)
+                        Text((try? EVMAddress(request.alias))?.shortened ?? request.alias).font(.callout.monospaced()).foregroundStyle(.secondary)
+                    }
+                }
+                LabeledContent("Network", value: chain?.name ?? "EVM chain \(request.chain) (Layer 2 off)")
+                details
+            }
+            .formStyle(.grouped)
+            .frame(maxHeight: 360)
+            if let wallet, model.needsPassphrase(for: wallet) {
+                PasswordField(model: model, wallet: wallet, text: $passphrase)
+            }
+            if isWorking, wallet?.keyKind == .ledger { LedgerPromptLabel() }
+            if let error { Text(error).font(.callout).foregroundStyle(.red) }
+            HStack {
+                if isWorking { ProgressView().controlSize(.small) }
+                Spacer()
+                Button("Reject", role: .cancel) { Task { await model.rejectWalletConnect(request) } }
+                    .keyboardShortcut(.cancelAction)
+                    .disabled(isWorking)
+                Button(approveTitle) { approve() }
+                    .keyboardShortcut(.defaultAction)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!canApprove)
+            }
+        }
+        .padding(20)
+        .frame(width: 540)
+        .task(id: request.id) {
+            guard case .sendTransaction = request.request else { return }
+            estimate = nil
+            estimateError = nil
+            do { estimate = try await model.estimateWalletConnect(request) } catch { estimateError = error.localizedDescription }
+        }
+    }
+
+    private var title: String {
+        switch request.request {
+        case .sendTransaction(let call, _): call.data.isEmpty ? "Send tez" : "Contract call"
+        case .personalSign: "Sign a message"
+        case .signTypedData: "Sign typed data"
+        default: "Request"
+        }
+    }
+
+    private var approveTitle: String {
+        if case .sendTransaction = request.request { return "Approve and Send" }
+        return "Sign"
+    }
+
+    private var canApprove: Bool {
+        guard !isWorking, wallet != nil, chain != nil else { return false }
+        if let wallet, model.needsPassphrase(for: wallet), passphrase.isEmpty { return false }
+        switch request.request {
+        case .sendTransaction: return estimate != nil
+        case .personalSign, .signTypedData: return (try? model.walletConnectDigest(request)) != nil
+        default: return false
+        }
+    }
+
+    @ViewBuilder
+    private var details: some View {
+        switch request.request {
+        case .sendTransaction(let call, _):
+            LabeledContent("To") { Text((try? EVMAddress(call.to))?.checksummed ?? call.to).font(.callout.monospaced()).textSelection(.enabled) }
+            LabeledContent("Amount", value: AssetBalance.format(call.tez, symbol: "tz"))
+            if let selector = call.selector {
+                LabeledContent("Function", value: selector).font(.callout.monospaced())
+                DisclosureGroup("Call data (\(call.data.count / 2) bytes)", isExpanded: $showsData) {
+                    Text(String(call.data.prefix(4096)) + (call.data.count > 4096 ? "…" : ""))
+                        .font(.caption.monospaced()).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                }
+                Text("Signet cannot read what this call does. Approve it only if you trust the dApp.").font(.caption).foregroundStyle(.secondary)
+            }
+            if let estimate {
+                LabeledContent("Fee", value: AssetBalance.format(estimate.fee, symbol: "tz"))
+                LabeledContent("Total", value: AssetBalance.format(estimate.total, symbol: "tz")).fontWeight(.semibold)
+            } else if let estimateError {
+                Text(estimateError).font(.callout).foregroundStyle(.red)
+            } else {
+                HStack(spacing: 6) { ProgressView().controlSize(.mini); Text("Simulating on \(Brand.l2)…").font(.callout).foregroundStyle(.secondary) }
+            }
+        case .personalSign(let message, _):
+            Text(Self.readable(message)).font(.callout.monospaced()).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+            Text("A sign-in or message signature. It moves no tez, but a dApp may treat it as your agreement.").font(.caption).foregroundStyle(.secondary)
+        case .signTypedData(let json, _):
+            if let typed = try? EIP712(json: json) {
+                if let name = typed.domainName { LabeledContent("For", value: name) }
+                if let contract = typed.verifyingContract { LabeledContent("Contract") { Text(contract).font(.callout.monospaced()).textSelection(.enabled) } }
+                LabeledContent("Type", value: typed.primaryType)
+                Text(Self.pretty(typed.message)).font(.caption.monospaced()).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                Text("Typed data can authorise spending (a permit or an order). Read it before signing.").font(.caption).foregroundStyle(.orange)
+            }
+            if let reason = digestProblem { Text(reason).font(.callout).foregroundStyle(.red) }
+        default:
+            EmptyView()
+        }
+    }
+
+    private var digestProblem: String? {
+        do { _ = try model.walletConnectDigest(request); return nil } catch { return error.localizedDescription }
+    }
+
+    static func readable(_ message: Data) -> String {
+        if let text = String(data: message, encoding: .utf8), !text.unicodeScalars.contains(where: { $0.properties.generalCategory == .control && $0 != "\n" && $0 != "\t" && $0 != "\r" }) {
+            return text
+        }
+        return "0x" + message.hexString
+    }
+
+    static func pretty(_ value: JSONValue) -> String {
+        guard let data = try? JSONSerialization.data(withJSONObject: value.foundation, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]) else { return "" }
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    private func approve() {
+        isWorking = true
+        error = nil
+        Task {
+            defer { isWorking = false }
+            do {
+                switch request.request {
+                case .sendTransaction:
+                    guard let estimate else { return }
+                    _ = try await model.approveWalletConnect(request, estimate: estimate, passphrase: passphrase.isEmpty ? nil : passphrase)
+                default:
+                    _ = try await model.signWalletConnect(request, passphrase: passphrase.isEmpty ? nil : passphrase)
+                }
+            } catch WalletConnectError.unknownOutcome(let hash) {
+                // Signed and maybe included: never offer to sign it again.
+                await model.walletConnect.respond(request, with: .failure(.internalError(WalletConnectError.unknownOutcome(hash).localizedDescription)))
+            } catch {
+                self.error = error.localizedDescription
+            }
+        }
+    }
+}
+
+/// The dApp's icon, the title and the dApp's claimed name and host.
+struct WalletConnectHeader: View {
+    let metadata: WalletConnect.Metadata
+    let title: String
+
+    var body: some View {
+        HStack(spacing: 12) {
+            DAppIconView(url: metadata.icons.first.flatMap(URL.init(string:)), size: 44)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.title2.weight(.semibold)).lineLimit(1)
+                HStack(spacing: 6) {
+                    if let host = metadata.host { Text(host).font(.callout) }
+                    Text("Not verified").font(.caption).foregroundStyle(.secondary)
+                        .help("WalletConnect does not prove which site is asking: any dApp can claim any name.")
+                }
+            }
+        }
+    }
+}

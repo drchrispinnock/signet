@@ -927,6 +927,38 @@ automatic download is off by default. The updater is not started under the test 
   signature, ERC-6492-wrapped with the gateway's `materializeAlias` while the alias has no code
   (see `docs/spec/EVMdapps.md`; not built yet). `EVMCallTests`,
   `test/bridge.cjs`, and `EtherlinkLiveTests.callsTheEVMSideOfPreviewnetFromATezosAccount`.
+  **WalletConnect (EVM dApps, December 2026, branch `claude@walletconnect`).** Signet's own
+  implementation of the WalletConnect v2 wallet side, from the protocol rather than Reown's
+  SDK, whose "WalletConnect Community License" (August 2025: 500 MAU cap, Reown owns changes)
+  does not suit an MIT app (Chris's decision, 10 December 2026). `Signet/Models/WalletConnect.swift`
+  is the pure layer: the `wc:` pairing URI, X25519 + HKDF-SHA256 session keys, topics (SHA-256
+  of the key), ChaCha20-Poly1305 type 0 envelopes (type 1 read), the relay's EdDSA JWT
+  (`did:key`), JSON-RPC with exact 64-bit ids, proposals and the namespaces Signet approves
+  (eip155 on the offered Etherlink chain only; required methods listed, unknown ones refused
+  when asked), and `EVMRequest`. `WalletConnectRelay` is the WebSocket to
+  `wss://relay.walletconnect.org` (`irn_subscribe`, `irn_publish`, `wc_approveSession` which
+  carries the proposal answer and `wc_sessionSettle` together, acknowledged
+  `irn_subscription`s, reconnect with back-off); it needs the Reown project id in `Info.plist`
+  `SignetWalletConnectProjectID` (empty: `WalletConnectConfig.projectID` is `nil`, the sheet
+  says so and nothing pairs). `WalletConnectManager` (per wallet directory, state in a private
+  `walletconnect.json`, not backed up) pairs, queues proposals (4) and requests (16) as
+  `current` for one sheet at a time, answers `eth_accounts`, `eth_chainId` and
+  `wallet_switchEthereumChain` itself, refuses other chains (4902), other addresses (4100) and
+  other methods (4200, `eth_sign` included). Sheets (`WalletConnectSheets.swift`): "EVM dApps…"
+  (both menus, under dApps, when `canUseWalletConnect`) pastes a `wc:` code (Scan QR code
+  classifies `.walletConnect`; `signet://wc?uri=…` links too) and lists sessions; the proposal
+  sheet picks the account (`walletConnectAccounts`: tz1–tz3 that sign) and chain
+  (`walletConnectChains`: each offered network's Layer 2 with `l2EVMChainID`); the request
+  sheet shows the call or message. `eth_sendTransaction` is `estimateWalletConnect` /
+  `approveWalletConnect` (an `EVMCall` through `%call`, approved limits, an outstanding
+  operation from the account waited for first, answered with `EVMCall.transactionHash`, a
+  lost reply waited on and never re-signed). `personal_sign` and `eth_signTypedData_v4` are
+  `signWalletConnect`: Signet computes the digest itself (`EVMSignature.personalMessageHash`,
+  `EIP712`, whose domain chain must be the session's), the key signs those 32 bytes with no
+  watermark (Taquito hashes them with Blake2b, which is what the `AliasForwarder`'s ERC-1271
+  checks), and the answer is the raw 64 bytes, wrapped in ERC-6492 with the gateway's
+  `materializeAlias` while the alias has no code (`evmCodeReader`). `WalletConnectTests`,
+  `EVMSignatureTests`. Not yet exercised against a real dApp or relay.
   **Move assets.** "Move assets…" (both menus, under Bridge, enabled by
   `WalletViewModel.canMoveAssets`) opens `MoveAssetsSheet`: From (an implicit account we can
   sign for, `moveSources`, the selected one first) and To (any other implicit account in the

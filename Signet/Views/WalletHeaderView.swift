@@ -231,6 +231,9 @@ struct OperationsMenuItems: View {
             Divider()
             Button("dApps…") { model.isPresentingConnectDApp = true }
                 .keyboardShortcut("d", modifiers: [.command, .shift])
+            if model.canUseWalletConnect {
+                Button("EVM dApps…") { model.isPresentingWalletConnect = true }
+            }
             if model.canBridge {
                 Button("Bridge…") { model.isPresentingBridge = true }
             }

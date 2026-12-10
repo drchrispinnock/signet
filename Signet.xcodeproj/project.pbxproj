@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0089C67E8EE060E120EE7DE9 /* WalletConnectSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A4EF5B60E27CFC80A4A1A81 /* WalletConnectSheets.swift */; };
 		00F1F3768E7484CAD8FEA5BB /* TezBalance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AD2923CC5C89DA1FF23B263 /* TezBalance.swift */; };
 		01C902AF3A20127E2B511C86 /* WalletConnect.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B0D2E50A89ECBD90B07C19 /* WalletConnect.swift */; };
 		02B7A12A15CE5B545558A949 /* QRScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 947D70BB278C76B01DD27927 /* QRScanner.swift */; };
@@ -119,6 +120,7 @@
 		78CE24F5EAB7F18B76FA8B5C /* TezosDomainsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCD68E3A641F1820CC655574 /* TezosDomainsTests.swift */; };
 		797EA9C15590F97F7BBB8237 /* Micheline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D7E3944EC2E0534678CCBD8 /* Micheline.swift */; };
 		7B96FA319FEEBEDB31EDBAE1 /* TezosClientStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A237F56680C24625B031AEF /* TezosClientStoreTests.swift */; };
+		7C663503598E2D3E362D29E1 /* WalletViewModel+WalletConnect.swift in Sources */ = {isa = PBXBuildFile; fileRef = F739C61B8E89F0064B9D274B /* WalletViewModel+WalletConnect.swift */; };
 		7C90079CDB99B2DB05EEBE1F /* AuditRepairTests2.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57DC4188ACD1FC6FAAE20501 /* AuditRepairTests2.swift */; };
 		7D1916A237F8E0214E0915DF /* AirGap.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9BF71F22E905A057186AD9F /* AirGap.swift */; };
 		7E50AA94FD93517E66818B1B /* TestHostIsolationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4339A580A4088A3D82710DAF /* TestHostIsolationTests.swift */; };
@@ -381,6 +383,7 @@
 		822144910E1FB03FD7D270CA /* QRCodeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRCodeTests.swift; sourceTree = "<group>"; };
 		82891C504DD66214B765AF83 /* AssetBalance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetBalance.swift; sourceTree = "<group>"; };
 		83072D0DF452B9C3626CC42E /* AddressBookTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddressBookTests.swift; sourceTree = "<group>"; };
+		8A4EF5B60E27CFC80A4A1A81 /* WalletConnectSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalletConnectSheets.swift; sourceTree = "<group>"; };
 		8BDC078F4BC29D0BF918AE2E /* NFTDownloadTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NFTDownloadTests.swift; sourceTree = "<group>"; };
 		8C2BD19AEA6D61E61FF350B8 /* XMSSAuthTree.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XMSSAuthTree.swift; sourceTree = "<group>"; };
 		8C97CB8F610E2FEBAE942B50 /* BuyProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuyProvider.swift; sourceTree = "<group>"; };
@@ -479,6 +482,7 @@
 		F14BE215CE24A40FB22C3584 /* TaquitoBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaquitoBridge.swift; sourceTree = "<group>"; };
 		F2277C3A0121B9095EB1B35C /* TransferNFTSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransferNFTSheet.swift; sourceTree = "<group>"; };
 		F26282403DA6CD7776E43372 /* UpdaterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdaterTests.swift; sourceTree = "<group>"; };
+		F739C61B8E89F0064B9D274B /* WalletViewModel+WalletConnect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WalletViewModel+WalletConnect.swift"; sourceTree = "<group>"; };
 		F8A34357B62DD38EF9E5AD05 /* AssetListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetListView.swift; sourceTree = "<group>"; };
 		F940745F8842D7E206AB1B3D /* DAppRequest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DAppRequest.swift; sourceTree = "<group>"; };
 		F999353F1C6082368B01FE9C /* CreateWalletSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CreateWalletSheet.swift; sourceTree = "<group>"; };
@@ -567,6 +571,7 @@
 				F2277C3A0121B9095EB1B35C /* TransferNFTSheet.swift */,
 				2BFC096350A1E5116FAF29AA /* TransferTokenSheet.swift */,
 				9AECB242F13564C4E0715C4D /* UnshieldSheet.swift */,
+				8A4EF5B60E27CFC80A4A1A81 /* WalletConnectSheets.swift */,
 				E66B745B7CB13559CE63D231 /* WalletHeaderView.swift */,
 				075C70E256C22BF792C133B6 /* WalletHomeView.swift */,
 			);
@@ -808,6 +813,7 @@
 				7C629669D474B803E4D3919C /* WalletViewModel+RemoteSigner.swift */,
 				5A3E1D404543B7D44AF9F490 /* WalletViewModel+Shielded.swift */,
 				4777F9D1F12C1509F05D92BB /* WalletViewModel+Tokens.swift */,
+				F739C61B8E89F0064B9D274B /* WalletViewModel+WalletConnect.swift */,
 			);
 			path = ViewModels;
 			sourceTree = "<group>";
@@ -1090,6 +1096,7 @@
 				01C902AF3A20127E2B511C86 /* WalletConnect.swift in Sources */,
 				115CDD0BF6AFE683B63AD250 /* WalletConnectManager.swift in Sources */,
 				0AA878823A444365CB0CFD96 /* WalletConnectRelay.swift in Sources */,
+				0089C67E8EE060E120EE7DE9 /* WalletConnectSheets.swift in Sources */,
 				37B260A3EAD5C2E0004BF012 /* WalletDirectorySettings.swift in Sources */,
 				FDCC5A239632D223F09CE02A /* WalletHeaderView.swift in Sources */,
 				187F8A19861109D189ACEEA7 /* WalletHomeView.swift in Sources */,
@@ -1099,6 +1106,7 @@
 				E268E7065A4B0ED0CA903D9F /* WalletViewModel+RemoteSigner.swift in Sources */,
 				BEF905CB4609C3B3263383A1 /* WalletViewModel+Shielded.swift in Sources */,
 				A5B6B1D8F3AA6C7C14317516 /* WalletViewModel+Tokens.swift in Sources */,
+				7C663503598E2D3E362D29E1 /* WalletViewModel+WalletConnect.swift in Sources */,
 				085B233AC77880DCA51C819A /* WalletViewModel.swift in Sources */,
 				4143A93F3B3D1453AA18D64D /* XMSSAuthTree.swift in Sources */,
 				4211803B900DA67DB7886BE4 /* tzel_blake2s.c in Sources */,

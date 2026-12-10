@@ -46,6 +46,17 @@ struct WalletConnectState: Codable, Sendable, Equatable {
     }
 }
 
+/// The Reown project id the relay asks for, from `Info.plist` (`SignetWalletConnectProjectID`);
+/// `nil` when the build has none, and then WalletConnect is shown but cannot pair.
+enum WalletConnectConfig {
+    static var projectID: String? {
+        let value = (Bundle.main.object(forInfoDictionaryKey: "SignetWalletConnectProjectID") as? String)?.trimmingCharacters(in: .whitespaces) ?? ""
+        return value.isEmpty || value.hasPrefix("$(") ? nil : value
+    }
+
+    static var appVersion: String { (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "0" }
+}
+
 protocol WalletConnectStore: Sendable {
     func load() -> WalletConnectState?
     func save(_ state: WalletConnectState) throws
@@ -111,6 +122,21 @@ final class WalletConnectManager {
         let request: EVMRequest
         let received: Date
     }
+
+    /// What waits for the user, proposals first: one sheet at a time.
+    enum Item: Identifiable, Equatable {
+        case proposal(WalletConnect.Proposal)
+        case request(PendingRequest)
+
+        var id: String {
+            switch self {
+            case .proposal(let proposal): "proposal-\(proposal.id)"
+            case .request(let request): "request-\(request.sessionTopic)-\(request.id)"
+            }
+        }
+    }
+
+    var current: Item? { proposals.first.map(Item.proposal) ?? requests.first.map(Item.request) }
 
     private(set) var sessions: [WalletConnectState.Session] = []
     private(set) var proposals: [WalletConnect.Proposal] = []
