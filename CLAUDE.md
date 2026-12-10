@@ -684,6 +684,12 @@ automatic download is off by default. The updater is not started under the test 
   `TezosXMini`, `Layer2Branding.miniLogo`, the coin with a much bigger yellow X and a smaller
   ꜩ, since the full logo is hard to tell from the Tezos coin at 16 points), or the text L1 /
   L2 (an accent-coloured L2 capsule on rows and tiles).
+  **Show EVM address** (`ShowEVMAddress`, UserDefaults `showEVMAddress`, off by default,
+  ignored under the test host): the header shows the account's EVM address (shortened, with
+  the Layer 2 mini logo and a copy button) under its Tezos address, only once
+  `WalletViewModel.linkedEVMAddress` says the alias is linked on the network's Etherlink
+  (`refreshLinkedEVMAddress`, run with every refresh and when the setting changes); an
+  unlinked alias is never shown, since tez sent to it would be stuck.
 - **Appearance.** `Appearance` (OS / Light / Dark) lives in UserDefaults and is applied app-wide via
   `NSApp.appearance` by the `appliesStoredAppearance()` modifier on the root views.
 - **Menus.** The burger menu (`AppMenuButton`) and the menu-bar "Operations" menu in `SignetApp`

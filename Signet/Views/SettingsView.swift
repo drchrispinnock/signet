@@ -136,6 +136,7 @@ struct SettingsView: View {
 
     @AppStorage(Layer2Branding.key) private var layer2Branding: Layer2Branding = .etherlink
     @AppStorage(ConsolidatedBalances.key) private var consolidatedBalances = false
+    @AppStorage(ShowEVMAddress.key) private var showEVMAddress = false
     @AppStorage(LayerMarks.key) private var layerMarks: LayerMarks = .logos
 
     /// Features being tried out; each says what it changes.
@@ -164,6 +165,13 @@ struct SettingsView: View {
             Text(consolidatedBalances
                  ? "The dashboard shows one tez balance: everything the account holds on Tezos, on \(Brand.l2) and shielded. Expand it to see spendable, staked, \(Brand.l2) and shielded separately."
                  : "Tez, \(Brand.l2) and shielded balances each have their own row.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            Toggle("Show EVM address", isOn: $showEVMAddress)
+                .onChange(of: showEVMAddress) { Task { await model.refreshLinkedEVMAddress() } }
+            Text(showEVMAddress
+                 ? "Under the account's Tezos address, the header shows its address on \(Brand.l2)'s EVM side, once the account is linked there (Receive › EVM)."
+                 : "The header shows the account's Tezos address only.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
         } header: {

@@ -969,6 +969,7 @@ final class WalletViewModel {
         // Which accounts are Etherlink voting keys is checked beside this account's load and
         // apart from it, so a failing balance or history read cannot hide Governance.
         async let votingKeys: Void = checkEtherlinkVotingKeys()
+        async let evmAlias: Void = refreshLinkedEVMAddress()
 
         struct Snapshot {
             var tezBalance: TezBalance?
@@ -1013,6 +1014,7 @@ final class WalletViewModel {
         }
 
         await votingKeys
+        await evmAlias
         // Publish only into the context the load was started for.
         guard currentContext == mine else { return }
         isLoading = false
@@ -1659,6 +1661,27 @@ final class WalletViewModel {
     /// A chain service for Etherlink's Michelson interface (`Network.layer2`), for operations
     /// between tz accounts on the rollup; `nil` unless Layer 2 is on with a node.
     var layer2Chain: (any ChainService)? { network.layer2.map(chainFactory) }
+
+    /// The selected account's EVM alias, only once it is linked on this network's Etherlink and
+    /// only while the experimental "Show EVM address" is on (`ShowEVMAddress`): the header shows
+    /// it under the Tezos address. `nil` otherwise, and while unknown.
+    private(set) var linkedEVMAddress: String?
+    private var linkedEVMAddressKey: String?
+
+    func refreshLinkedEVMAddress() async {
+        guard ShowEVMAddress.isOn, let wallet = selectedWallet, wallet.address.isUsableOnEtherlink, let chain = layer2Chain else {
+            linkedEVMAddress = nil
+            linkedEVMAddressKey = nil
+            return
+        }
+        let key = "\(network.name)|\(network.l2RPCURL?.absoluteString ?? "")|\(wallet.address.value)"
+        if linkedEVMAddressKey != key { linkedEVMAddress = nil }
+        let status = try? await chain.etherlinkAliasStatus(for: wallet.address)
+        // The account or network may have changed while the node was asked.
+        guard selectedWallet?.address == wallet.address, "\(network.name)|\(network.l2RPCURL?.absoluteString ?? "")|\(wallet.address.value)" == key else { return }
+        linkedEVMAddressKey = key
+        if let status { linkedEVMAddress = status.isLinked ? status.evmAddress : nil }
+    }
 
     /// The selected account's tez on Etherlink as last loaded, or `nil` when unknown.
     var etherlinkSpendable: Decimal? {

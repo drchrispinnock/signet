@@ -6,6 +6,8 @@ struct WalletIdentityView: View {
     @Bindable var model: WalletViewModel
     let wallet: Wallet
     @State private var copied = false
+    @State private var copiedEVM = false
+    @AppStorage(ShowEVMAddress.key) private var showsEVMAddress = false
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
@@ -44,6 +46,9 @@ struct WalletIdentityView: View {
                 }
                 .fixedSize()
                 .padding(.leading, 2)
+            }
+            if showsEVMAddress, let evm = model.linkedEVMAddress.flatMap({ try? EVMAddress($0) }) {
+                evmLine(evm)
             }
             ForEach(model.domains, id: \.self) { domain in
                 Text(domain)
@@ -157,6 +162,35 @@ struct WalletIdentityView: View {
             } else {
                 Text(walletTitle(candidate))
             }
+        }
+    }
+
+    /// The account's EVM address (experimental "Show EVM address"), only once it is linked.
+    private func evmLine(_ evm: EVMAddress) -> some View {
+        HStack(spacing: 6) {
+            Image(nsImage: ChainSidePicker.smallLogo(Brand.l2MiniLogo, points: 14))
+                .accessibilityHidden(true)
+            Text(evm.shortened)
+                .font(.callout.monospaced())
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .fixedSize()
+                .help("\(evm.checksummed), this account on \(Brand.l2)'s EVM side")
+            Button {
+                let pasteboard = NSPasteboard.general
+                pasteboard.clearContents()
+                pasteboard.setString(evm.checksummed, forType: .string)
+                copiedEVM = true
+                Task {
+                    try? await Task.sleep(for: .seconds(1.5))
+                    copiedEVM = false
+                }
+            } label: {
+                Image(systemName: copiedEVM ? "checkmark" : "doc.on.doc")
+            }
+            .buttonStyle(.borderless)
+            .help("Copy EVM address")
+            .accessibilityLabel("Copy EVM address")
         }
     }
 
