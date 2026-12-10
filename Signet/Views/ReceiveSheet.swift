@@ -36,7 +36,8 @@ struct ReceiveSheet: View {
     private var address: String? {
         switch side {
         case .tezos: wallet.address.value
-        case .etherlink: if case .linked(let evm) = alias { evm } else { nil }
+        // EIP-55 mixed case, as EVM wallets show it, so a mistyped character is caught.
+        case .etherlink: if case .linked(let evm) = alias { (try? EVMAddress(evm))?.checksummed ?? evm } else { nil }
         }
     }
     private var qrImage: NSImage? { address.flatMap { QRCode.image(for: $0, size: 220) } }
@@ -168,7 +169,7 @@ struct ReceiveSheet: View {
                 EmptyView()
             }
         }
-        .frame(maxWidth: 360, minHeight: 244)
+        .frame(maxWidth: 360, minHeight: 244, alignment: .top)
     }
 
     private var note: String {

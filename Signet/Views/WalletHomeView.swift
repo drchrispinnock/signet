@@ -95,6 +95,16 @@ struct WalletHomeView: View {
         .sheet(isPresented: $model.isPresentingAddMultisig) { AddMultisigSheet(model: model) }
         .sheet(isPresented: $model.isPresentingSignMultisig, onDismiss: { model.signMultisigPreset = nil }) { SignMultisigSheet(model: model) }
         .sheet(isPresented: $model.isPresentingSubmitMultisig) { SubmitMultisigSheet(model: model) }
+        .sheet(isPresented: $model.isPresentingWalletConnect) { WalletConnectSheet(model: model) }
+        .sheet(item: Binding(get: { model.walletConnect.current }, set: { _ in })) { item in
+            Group {
+                switch item {
+                case .proposal(let proposal): WalletConnectProposalSheet(model: model, proposal: proposal)
+                case .request(let request): WalletConnectRequestSheet(model: model, request: request)
+                }
+            }
+            .interactiveDismissDisabled()
+        }
         .sheet(item: Binding(get: { model.dapps.current }, set: { _ in })) { request in
             DAppRequestSheet(model: model, request: request)
                 .interactiveDismissDisabled()

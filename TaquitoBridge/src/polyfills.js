@@ -363,3 +363,46 @@ if (typeof g.URL === "undefined") {
     static canParse(u, b) { try { new URL(u, b); return true; } catch { return false; } }
   };
 }
+
+// ---- WebSocket (for the WalletConnect relay only) --------------------------------------------
+// Not installed as a global: the Octez Connect SDK must not see a WebSocket and change course.
+// `NativeWebSocket` is handed to the WalletConnect relay client explicitly. The host decides
+// which URLs it opens (Signet: the WalletConnect relay alone); a host without the hook reports
+// every socket closed.
+const sockets = new Map();
+let nextSocketId = 1;
+
+export class NativeWebSocket {
+  constructor(url) {
+    this.url = String(url);
+    this.readyState = 0;
+    this.onopen = this.onmessage = this.onclose = this.onerror = null;
+    this.id = nextSocketId++;
+    sockets.set(this.id, this);
+    if (typeof native.websocketOpen === "function") native.websocketOpen(this.id, this.url);
+    else setTimeout(() => g.__signet_websocketEvent(this.id, "close", ""), 0);
+  }
+  send(text) {
+    if (this.readyState !== 1) throw new Error("WebSocket is not open");
+    native.websocketSend(this.id, String(text));
+  }
+  close() {
+    if (this.readyState >= 2) return;
+    this.readyState = 2;
+    if (typeof native.websocketClose === "function") native.websocketClose(this.id);
+    g.__signet_websocketEvent(this.id, "close", "");
+  }
+}
+
+g.__signet_websocketEvent = (id, kind, data) => {
+  const socket = sockets.get(id);
+  if (!socket) return;
+  if (kind === "open") { socket.readyState = 1; socket.onopen?.({}); }
+  else if (kind === "message") socket.onmessage?.({ data: String(data) });
+  else {
+    sockets.delete(id);
+    const wasOpen = socket.readyState < 3;
+    socket.readyState = 3;
+    if (wasOpen) socket.onclose?.({ code: 1006, reason: String(data ?? "") });
+  }
+};

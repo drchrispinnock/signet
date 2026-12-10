@@ -79,6 +79,17 @@ final class TaquitoBridge: @unchecked Sendable {
     private var _eventHandler: (@Sendable (String) -> Void)?
     private let lock = NSLock()
 
+    /// Opens sockets for `NativeWebSocket`; `nil` (the default) refuses every one. Only the
+    /// WalletConnect bridge is given one (`WalletConnectSocketPolicy.factory`).
+    var webSocketFactory: BridgeWebSocketFactory? {
+        get { lock.withLock { _webSocketFactory } }
+        set { lock.withLock { _webSocketFactory = newValue } }
+    }
+    private var _webSocketFactory: BridgeWebSocketFactory?
+    /// Open sockets by the JavaScript id; touched on the bridge queue only.
+    private var sockets: [Int: any BridgeWebSocket] = [:]
+    static let maxSockets = 4
+
     var operationJournal = OperationJournal()
     private var logURL: URL?
     private let systemLog: @Sendable (String) -> Void
@@ -244,6 +255,8 @@ final class TaquitoBridge: @unchecked Sendable {
         for task in publicFetches.values { task.cancel() }
         for timer in timers.values { timer.cancel() }
         fetches.removeAll(); publicFetches.removeAll(); collectors.removeAll(); timers.removeAll()
+        for socket in sockets.values { socket.close() }
+        sockets.removeAll()
         context = nil
         eventHandler?("{\"kind\":\"stopped\",\"message\":\"The dApp connection timed out; reconnect before signing.\"}")
     }
@@ -411,6 +424,8 @@ final class TaquitoBridge: @unchecked Sendable {
         native.setObject(storageSet, forKeyedSubscript: "storageSet" as NSString)
         native.setObject(storageDelete, forKeyedSubscript: "storageDelete" as NSString)
         native.setObject(event, forKeyedSubscript: "octezConnectEvent" as NSString)
+        native.setObject(event, forKeyedSubscript: "walletConnectEvent" as NSString)
+        installWebSockets(in: native)
         native.setObject(setTimer, forKeyedSubscript: "setTimer" as NSString)
         native.setObject(clearTimer, forKeyedSubscript: "clearTimer" as NSString)
         native.setObject(randomBytes, forKeyedSubscript: "randomBytes" as NSString)
@@ -552,6 +567,44 @@ final class TaquitoBridge: @unchecked Sendable {
         func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
             completion(overflowed ? nil : data, task.response, error, overflowed)
         }
+    }
+
+    /// `__signet.websocketOpen/Send/Close`; events come back on the bridge queue through
+    /// `__signet_websocketEvent(id, kind, data)`, and only to the context that opened the socket.
+    private func installWebSockets(in native: JSValue) {
+        let open: @convention(block) (Int, String) -> Void = { [weak self] id, urlString in
+            guard let self else { return }
+            let generation = self.contextGeneration
+            let deliver: @Sendable (BridgeWebSocketEvent) -> Void = { [weak self] event in
+                guard let self else { return }
+                self.queue.async {
+                    guard self.contextGeneration == generation, self.sockets[id] != nil else { return }
+                    let (kind, data): (String, String) = switch event {
+                    case .open: ("open", "")
+                    case .message(let text): ("message", text)
+                    case .closed(let reason): ("close", reason)
+                    }
+                    if case .closed = event { self.sockets.removeValue(forKey: id) }
+                    self.context?.objectForKeyedSubscript("__signet_websocketEvent")?.call(withArguments: [id, kind, data])
+                }
+            }
+            guard self.sockets.count < Self.maxSockets, let url = URL(string: urlString),
+                  let socket = self.webSocketFactory?(url, deliver) else {
+                self.trace("websocket refused \(Self.redacted(urlString))")
+                self.queue.async { [weak self] in
+                    guard let self, self.contextGeneration == generation else { return }
+                    self.context?.objectForKeyedSubscript("__signet_websocketEvent")?.call(withArguments: [id, "close", "refused"])
+                }
+                return
+            }
+            self.trace("websocket open \(Self.redacted(urlString))")
+            self.sockets[id] = socket
+        }
+        let send: @convention(block) (Int, String) -> Void = { [weak self] id, text in self?.sockets[id]?.send(text) }
+        let close: @convention(block) (Int) -> Void = { [weak self] id in self?.sockets.removeValue(forKey: id)?.close() }
+        native.setObject(open, forKeyedSubscript: "websocketOpen" as NSString)
+        native.setObject(send, forKeyedSubscript: "websocketSend" as NSString)
+        native.setObject(close, forKeyedSubscript: "websocketClose" as NSString)
     }
 
     private func startFetch(id: Int, urlString: String, method: String, headersJSON: String, body: JSValue?) {

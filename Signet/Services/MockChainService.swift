@@ -140,6 +140,9 @@ struct MockChainService: ChainService {
         return SentOperation(hash: "ooMockWithdraw")
     }
 
+    /// A well-formed operation hash, so the EVM-side hash can be computed from it.
+    static let mockEVMCallHash = "opTSW7iQkQ3DkjCEid7MY3DCXH1LyVuYDrU44nJt2o1RZRGfEaH"
+
     func estimateEVMCall(from wallet: Wallet, call: EVMCall) async throws -> TransferEstimate {
         TransferEstimate(fee: Decimal(string: "0.0013")!, burn: 0, total: Decimal(string: "0.0013")! + call.tez, gasLimit: 1300, storageLimit: 0,
                          limits: OperationLimits(feeMutez: "1300", gasLimit: 1300, storageLimit: 0))
@@ -147,7 +150,7 @@ struct MockChainService: ChainService {
 
     func sendEVMCall(from wallet: Wallet, signer: SigningKey, call: EVMCall, limits: OperationLimits) async throws -> SentOperation {
         if wallet.keyKind == .encrypted, case .secret(_, let passphrase, _) = signer, passphrase != "correct horse" { throw ChainError.wrongPassphrase }
-        return SentOperation(hash: "ooMockEVMCall")
+        return SentOperation(hash: Self.mockEVMCallHash)
     }
 
     func estimateEtherlinkLink(from wallet: Wallet) async throws -> TransferEstimate {
@@ -170,6 +173,11 @@ struct MockChainService: ChainService {
 
     func signPayload(signer: SigningKey, payloadHex: String) async throws -> SignedPayload {
         if case .secret(_, let passphrase, _) = signer, passphrase == "wrong" { throw ChainError.wrongPassphrase }
+        // A 32-byte digest (an EVM message for WalletConnect) gets a well-formed edsig: the
+        // digest twice, so tests can see what was signed.
+        if payloadHex.count == 64, let digest = Data(hex: payloadHex) {
+            return SignedPayload(publicKey: "edpkMock", signature: Base58.checkEncode(prefix: [9, 245, 205, 134, 18], payload: [UInt8](digest + digest)))
+        }
         return SignedPayload(publicKey: "edpkMock", signature: "edsigMock\(payloadHex.suffix(8))")
     }
 

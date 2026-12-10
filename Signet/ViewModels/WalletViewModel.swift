@@ -113,6 +113,9 @@ final class WalletViewModel {
     var isPresentingAddAddress = false
     var isPresentingSend = false
     var isPresentingConnectDApp = false
+    var isPresentingWalletConnect = false
+    /// A `wc:` code from a link or a scan, for the WalletConnect sheet to pair with when it opens.
+    var pendingWalletConnectURI: String?
     var isPresentingFaucet = false
     var isPresentingStaking = false
     var isPresentingBaking = false
@@ -137,6 +140,11 @@ final class WalletViewModel {
     /// Handles a `signet://` link. Only TZIP-10 pairing links are understood; the code is handed
     /// to the Connect dApp sheet, which pairs and reports as if it had been pasted.
     func handleIncomingURL(_ url: URL) {
+        if WalletConnect.looksLike(url.absoluteString) {
+            pendingWalletConnectURI = url.absoluteString
+            isPresentingWalletConnect = true
+            return
+        }
         guard let code = DAppPairingLink.code(from: url) else {
             errorMessage = "Signet does not understand that link."
             return
@@ -163,6 +171,7 @@ final class WalletViewModel {
     /// Where a scanned code goes next.
     enum ScanHandoff: Equatable {
         case pair(code: String)
+        case walletConnect(String)
         case importKey(ImportPrefill)
         case addAddress(Address)
         case send(Address)
@@ -180,6 +189,9 @@ final class WalletViewModel {
         case .pair(let code):
             pendingPairingCode = code
             isPresentingConnectDApp = true
+        case .walletConnect(let uri):
+            pendingWalletConnectURI = uri
+            isPresentingWalletConnect = true
         case .importKey(let prefill):
             importPrefill = prefill
             isPresentingImportAccount = true
@@ -271,6 +283,12 @@ final class WalletViewModel {
 
     /// dApp connections over Octez Connect (TZIP-10).
     private(set) var dapps: DAppConnectionManager!
+    /// EVM dApps on Etherlink over WalletConnect, acting as the account's alias.
+    private(set) var walletConnect: WalletConnectManager!
+    /// Reads the EVM code at an address (is an alias materialized yet?); tests replace it.
+    var evmCodeReader: @Sendable (URL, String) async throws -> String = { node, address in try await EVMNode(url: node).code(at: address) }
+    /// Builds the WalletConnect engine for a wallet directory (`nil`: in memory).
+    private let walletConnectFactory: @MainActor (URL?) -> WalletConnectManager
 
     private(set) var domains: [String] = []
     private(set) var assets: [AssetBalance] = []
@@ -713,8 +731,10 @@ final class WalletViewModel {
         shieldedStoreFactory: (@Sendable (URL?, String) -> any ShieldedWalletStore)? = nil,
         shieldedRollupFactory: (@Sendable (ShieldedConfig) -> any ShieldedRollup)? = nil,
         shieldedBridge: TaquitoBridge = .shared,
-        passwordCacheMinutes: (@MainActor () -> Int)? = nil
+        passwordCacheMinutes: (@MainActor () -> Int)? = nil,
+        walletConnectFactory: (@MainActor (URL?) -> WalletConnectManager)? = nil
     ) {
+        self.walletConnectFactory = walletConnectFactory ?? { _ in WalletConnectManager(storage: WalletConnectStorage(directory: nil), projectID: nil, webSocketFactory: nil) }
         self.passwordCacheMinutes = passwordCacheMinutes ?? { PasswordCacheSettings.minutes() }
         self.backupSettings = backupSettings
         self.shieldedStoreFactory = shieldedStoreFactory ?? { _, _ in InMemoryShieldedWalletStore() }
@@ -785,6 +805,10 @@ final class WalletViewModel {
         if startDApps, !self.wallets.isEmpty {
             Task { await dapps.start() }
         }
+        self.walletConnect = self.walletConnectFactory(directory)
+        if startDApps {
+            Task { try? await walletConnect.start() }
+        }
 
         passphraseCache.onChange = { [weak self] in self?.passphraseCacheRevision += 1 }
 
@@ -829,6 +853,24 @@ final class WalletViewModel {
             await old.stop()
             if start, self.dapps === fresh { await fresh.start() }
         }
+    }
+
+    /// WalletConnect sessions belong to a wallet directory too: the old engine is stopped and a
+    /// new one reads the new directory's `walletconnect.json`.
+    private func replaceWalletConnect(for directory: URL) {
+        let old: WalletConnectManager = walletConnect
+        let fresh = walletConnectFactory(directory)
+        walletConnect = fresh
+        let start = startsDApps
+        Task {
+            await old.stop()
+            if start, self.walletConnect === fresh { try? await fresh.start() }
+        }
+    }
+
+    /// The chain service for `network`: the one in use when it is the current network.
+    func chainService(for network: Network) -> any ChainService {
+        network == self.network ? chain : chainFactory(network)
     }
 
     /// Copies the wallet files to the backup directory, keeping the configured number of generations.
@@ -889,6 +931,7 @@ final class WalletViewModel {
         if let remembered = Network.named(state.networkName) { switchNetwork(to: remembered) }
         importableWalletCount = Self.countImportable(at: importSource, excluding: wallets)
         replaceDApps(for: directory)
+        replaceWalletConnect(for: directory)
         clearChainData()
         Task { await refresh() }
         Task { await backUp() }
@@ -926,6 +969,7 @@ final class WalletViewModel {
         // Which accounts are Etherlink voting keys is checked beside this account's load and
         // apart from it, so a failing balance or history read cannot hide Governance.
         async let votingKeys: Void = checkEtherlinkVotingKeys()
+        async let evmAlias: Void = refreshLinkedEVMAddress()
 
         struct Snapshot {
             var tezBalance: TezBalance?
@@ -970,6 +1014,7 @@ final class WalletViewModel {
         }
 
         await votingKeys
+        await evmAlias
         // Publish only into the context the load was started for.
         guard currentContext == mine else { return }
         isLoading = false
@@ -1474,6 +1519,11 @@ final class WalletViewModel {
     /// Michelson interface, S14: the estimate's limits are what the link is sent with).
     func estimateEtherlinkLink() async throws -> TransferEstimate {
         guard let wallet = selectedWallet, let chain = layer2Chain else { throw ChainError.noEtherlinkNode }
+        return try await estimateEtherlinkLink(for: wallet, on: chain)
+    }
+
+    /// The same for any account of ours on any Layer 2 service (WalletConnect sessions pick both).
+    func estimateEtherlinkLink(for wallet: Wallet, on chain: any ChainService) async throws -> TransferEstimate {
         guard wallet.address.isUsableOnEtherlink, wallet.keyKind.canSign else { throw SendViewModel.SendError.noSecretKey }
         return try await chain.estimateEtherlinkLink(from: wallet)
     }
@@ -1485,6 +1535,11 @@ final class WalletViewModel {
     /// still on a kernel older than Etherlink 8.0 (`EtherlinkAliasStatus.awaitingUpgrade`).
     func linkToEtherlink(limits: OperationLimits?, passphrase: String?) async throws -> (hash: String, level: Int) {
         guard let wallet = selectedWallet, let chain = layer2Chain else { throw ChainError.noEtherlinkNode }
+        return try await linkToEtherlink(wallet, on: chain, limits: limits, passphrase: passphrase)
+    }
+
+    /// The same for any account of ours on any Layer 2 service.
+    func linkToEtherlink(_ wallet: Wallet, on chain: any ChainService, limits: OperationLimits?, passphrase: String?) async throws -> (hash: String, level: Int) {
         guard let limits else { throw WalletError.notEstimated }
         guard wallet.address.isUsableOnEtherlink else { throw SendViewModel.SendError.noSecretKey }
         // Never link on a kernel older than Etherlink 8.0: it would make the old alias, which
@@ -1606,6 +1661,27 @@ final class WalletViewModel {
     /// A chain service for Etherlink's Michelson interface (`Network.layer2`), for operations
     /// between tz accounts on the rollup; `nil` unless Layer 2 is on with a node.
     var layer2Chain: (any ChainService)? { network.layer2.map(chainFactory) }
+
+    /// The selected account's EVM alias, only once it is linked on this network's Etherlink and
+    /// only while the experimental "Show EVM address" is on (`ShowEVMAddress`): the header shows
+    /// it under the Tezos address. `nil` otherwise, and while unknown.
+    private(set) var linkedEVMAddress: String?
+    private var linkedEVMAddressKey: String?
+
+    func refreshLinkedEVMAddress() async {
+        guard ShowEVMAddress.isOn, let wallet = selectedWallet, wallet.address.isUsableOnEtherlink, let chain = layer2Chain else {
+            linkedEVMAddress = nil
+            linkedEVMAddressKey = nil
+            return
+        }
+        let key = "\(network.name)|\(network.l2RPCURL?.absoluteString ?? "")|\(wallet.address.value)"
+        if linkedEVMAddressKey != key { linkedEVMAddress = nil }
+        let status = try? await chain.etherlinkAliasStatus(for: wallet.address)
+        // The account or network may have changed while the node was asked.
+        guard selectedWallet?.address == wallet.address, "\(network.name)|\(network.l2RPCURL?.absoluteString ?? "")|\(wallet.address.value)" == key else { return }
+        linkedEVMAddressKey = key
+        if let status { linkedEVMAddress = status.isLinked ? status.evmAddress : nil }
+    }
 
     /// The selected account's tez on Etherlink as last loaded, or `nil` when unknown.
     var etherlinkSpendable: Decimal? {

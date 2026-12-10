@@ -45,6 +45,10 @@ struct SignetApp: App {
             shieldedStoreFactory: { directory, chain -> any ShieldedWalletStore in
                 guard let directory else { return InMemoryShieldedWalletStore() }
                 return FileShieldedWalletStore(directory: directory, chain: chain)
+            },
+            walletConnectFactory: { directory in
+                WalletConnectManager(storage: WalletConnectStorage(directory: directory), projectID: WalletConnect.projectID,
+                                     webSocketFactory: WalletConnectSocketPolicy.factory)
             }
         )
     }

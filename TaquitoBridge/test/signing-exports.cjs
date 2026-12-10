@@ -42,7 +42,7 @@ for (const files of [
   {'ops.js':root},
 ]) assert.throws(() => scan(files));
 const dir = path.resolve(__dirname, '../src');
-const files = Object.fromEntries(fs.readdirSync(dir).filter(f => f.endsWith('.js')).map(f => [f, fs.readFileSync(path.join(dir, f), 'utf8')]));
+const files = Object.fromEntries(fs.readdirSync(dir, {recursive: true}).map(f => f.split(path.sep).join('/')).filter(f => f.endsWith('.js')).map(f => [f, fs.readFileSync(path.join(dir, f), 'utf8')]));
 const actual = scan(files);
 const swift = fs.readFileSync(path.resolve(__dirname, '../../Signet/Services/TaquitoBridge.swift'), 'utf8');
 const declaration = swift.match(/static let signingCalls: Set<String> = \[([^\]]+)\]/);

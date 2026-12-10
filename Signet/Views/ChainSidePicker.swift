@@ -34,7 +34,7 @@ struct ChainSidePicker: View {
                 .labelsHidden()
                 .fixedSize()
                 .controlSize(.small)
-                .help("On \(title(side)). Switch between Tezos and \(layer2Name).")
+                .accessibilityLabel("On \(title(side)). Switch between Tezos and \(layer2Name).")
             }
         }
     }

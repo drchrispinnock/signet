@@ -9,7 +9,7 @@
 The account a dApp sees is the Tezos account's EVM alias, and that alias has no private key.
 
 - **Transactions work.** Every transaction can be carried out as a Michelson operation signed by the tz key, a NAC call through the gateway, in which the EVM call runs with `msg.sender` = the alias. Signet already does this for Link, withdrawals and Send to a 0x address.
-- **Message signatures work where the verifier uses ERC-1271.** *(Corrected 10 December 2026; this note first said they could not work.)* On Etherlink a materialized alias is an EIP-7702 delegation to the kernel's `AliasForwarder` (`0xff…ffff08`), whose `isValidSignature(hash, sig)` checks a plain Tezos signature against the tz1/tz2/tz3 key stored at materialization, through the `verifyTezosSignature` precompile (`0xff…0a`). The rescue account spec's "There is no ERC-1271" is about the rescue clones on other chains, not Etherlink. Source: Anthony L (author of tezos-x-wallet), and Alex Skene's `github.com/trilitech/privy-1271-test-dapp` (`TEZOS-X-ALIASES.md`), verified on Etherlink mainnet with viem, thirdweb and Privy:
+- **Message signatures work where the verifier uses ERC-1271.** *(Corrected 10 December 2026; this note first said they could not work.)* On Etherlink a materialized alias is an EIP-7702 delegation to the kernel's `AliasForwarder` (`0xff…ffff08`), whose `isValidSignature(hash, sig)` checks a plain Tezos signature against the tz1/tz2/tz3 key stored at materialization, through the `verifyTezosSignature` precompile (`0xff…0a`). The rescue account spec's "There is no ERC-1271" is about the rescue clones on other chains, not Etherlink. Source: Antony L (author of tezos-x-wallet), and Alex Skene's `github.com/trilitech/privy-1271-test-dapp` (`TEZOS-X-ALIASES.md`), verified on Etherlink mainnet with viem, thirdweb and Privy:
   - The bytes signed are **`blake2b_256(hash)`**, i.e. the tz key RAW-signs the 32-byte EIP-191 (`personal_sign`) or EIP-712 digest with no watermark, exactly as Taquito's `signer.sign(hex)` does. The signature is the raw 64 bytes (edsig/spsig1/p2sig decoded), not 65-byte `r‖s‖v`.
   - **Before materialization**, wrap it in ERC-6492 with the runtime gateway precompile as the "factory": `abi.encode(0xff00…0007, materializeAlias("tezos", tz, publicKey), sig) ‖ 0x6492…6492`. `materializeAlias` is permissionless and works under `eth_call`, so verifiers that support 6492 accept it without anything on chain.
   - **Limits we cannot fix:** a verifier that only does `ecrecover` (many self-hosted SIWE checks) always fails; Privy checks ERC-1271 only on chains it has enabled (Etherlink mainnet since November 2026); thirdweb's in-app SDK hard-codes chain 1 for SIWE.
@@ -34,7 +34,7 @@ The account a dApp sees is the Tezos account's EVM alias, and that alias has no 
 
 ## WalletConnect in Signet
 
-Use Reown's native Swift SDK, `reown-com/reown-swift` (`ReownWalletKit`, 2.4.1 of 26 November 2026, macOS 11+), as an SPM package beside Sparkle. Don't bundle the JS WalletKit into the bridge: it would need a WebSocket polyfill for JavaScriptCore, and the native SDK does relay, crypto and session storage itself.
+**Decided 10 December 2026: Signet's own implementation, as a JavaScript library in the bridge** (`TaquitoBridge/src/walletconnect/`). Reown's SDKs (Swift `reown-swift`, JS WalletKit) are under the "WalletConnect Community License" since August 2025 (a 500 monthly-active-user cap, Reown owning modifications, its licence and branding shipped), which does not suit an MIT wallet. The library is written from the protocol with `@noble/*` crypto, imports nothing from Signet, and is shared by the macOS, Windows and GTK apps, which all embed `taquito-bridge.js`; each host supplies only a WebSocket (`__signet.websocketOpen/Send/Close`), storage for its state and the sheets. It can later live in its own repository or beside `octez.js-wallet-connect` as its wallet-side companion. What follows was the original plan; the shape (pairing, sheets, sessions per directory) still holds, Reown's Verify does not (that is their service).
 
 - **Project ID:** it needs a Reown project id (free, from cloud.reown.com, under Chris's account). It is public by design and goes in `Info.plist`. This is the one decision that is Chris's: Reown's terms, and Signet's name and icon in the wallet metadata.
 - **Pairing:**
@@ -92,11 +92,11 @@ Use Reown's native Swift SDK, `reown-com/reown-swift` (`ReownWalletKit`, 2.4.1 o
 
 1. **Bridge calls — done (28 November 2026):** `evmCallParams` / `estimateEvmCall` / `sendEvmCall` in `src/bridge.js` on the approved-limits path (raw-calldata `%call`), offline tests of the parameter, and a live Previewnet test.
 2. **Send to a 0x address — done (9 December 2026), merged into main.**
-3. **WalletConnect (Reown WalletKit):** pairing, session proposal and request queue, behind a protocol with a mock for tests.
-4. **Sheets:** "EVM dApps…" (pair and sessions), the request sheet, Scan QR and `wc:` links.
-5. **Message signing** as above, with the privy-1271 test dApp as the first check.
-6. **Listing:** a "Wallet" project in the WalletConnect dashboard, submitted as a Desktop Wallet for WalletGuide. It only adds an "open the app" button, and RainbowKit, ConnectKit and Privy show short lists of their own, so pasting or scanning the generic `wc:` URI stays the path that works everywhere (Anthony L).
+3. **WalletConnect — built (10 December 2026, branch `claude@walletconnect`):** the bridge library (pairing, proposals, sessions, request queue, EIP-191/EIP-712, ERC-6492), its offline tests, and the macOS host (socket hook limited to the relay, private state file, its own bridge instance). Waits for a Reown project id for the first live test.
+4. **Sheets — built:** "EVM dApps…" (pair and sessions), the proposal and request sheets, Scan QR and `wc:` links.
+5. **Message signing — built** as above; the privy-1271 test dApp is the first live check.
+6. **Listing:** a "Wallet" project in the WalletConnect dashboard, submitted as a Desktop Wallet for WalletGuide. It only adds an "open the app" button, and RainbowKit, ConnectKit and Privy show short lists of their own, so pasting or scanning the generic `wc:` URI stays the path that works everywhere (Antony L).
 
 ## octez.js
 
-Anthony L suggests octez.js's `buildMichelsonToEvmCall`, `toTransferParams` and `getEthereumTransactionHash` rather than the relayer. Signet keeps the raw-calldata `%call` for dApp calls, since `buildMichelsonToEvmCall` needs each method's signature; that builder, and the 1271 signature wrapping, are the parts worth offering to `octez.js-tezosx`.
+Antony L suggests octez.js's `buildMichelsonToEvmCall`, `toTransferParams` and `getEthereumTransactionHash` rather than the relayer. Signet keeps the raw-calldata `%call` for dApp calls, since `buildMichelsonToEvmCall` needs each method's signature; that builder, and the 1271 signature wrapping, are the parts worth offering to `octez.js-tezosx`.

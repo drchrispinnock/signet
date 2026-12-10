@@ -62,6 +62,14 @@ enum ConsolidatedBalances {
     static let key = "consolidatedBalances"
 }
 
+/// Experimental: show the account's EVM address under its Tezos address in the header, once
+/// the address is linked on the network's Etherlink (an unlinked one would invite tez that get
+/// stuck). UserDefaults `showEVMAddress`, off by default; ignored under the test host.
+enum ShowEVMAddress {
+    static let key = "showEVMAddress"
+    static var isOn: Bool { !SignetApp.isTestHost && UserDefaults.standard.bool(forKey: key) }
+}
+
 /// Shorthands for user-facing text: `"On \(Brand.l2)"`, `Image(Brand.l2Logo)`.
 enum Brand {
     static var l2: String { Layer2Branding.current().name }

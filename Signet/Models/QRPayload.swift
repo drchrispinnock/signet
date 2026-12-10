@@ -11,6 +11,8 @@ import Foundation
 enum QRPayload: Equatable, Sendable {
     /// An Octez Connect / Beacon pairing code, bare or carried by a `…?type=tzip10&data=…` link.
     case pairing(code: String)
+    /// A WalletConnect v2 pairing URI (`wc:…@2?…`) from an EVM dApp, for Etherlink.
+    case walletConnect(String)
     /// A tz1 to tz6 or KT1 address.
     case address(Address)
     /// A base58 public key (edpk, sppk, p2pk, BLpk, mdpk); its address is derived before use.
@@ -50,6 +52,7 @@ enum QRPayload: Equatable, Sendable {
         if text.hasPrefix(KeyPart.scheme) { return KeyPart(text: text).map(QRPayload.keyPart) ?? .unknown }
         if text.lowercased().hasPrefix(UniformResource.scheme) { return (try? UniformResource.Part(text: text)).map(QRPayload.uniformResource) ?? .unknown }
         if let airGap = airGapLink(text) { return airGap }
+        if WalletConnect.looksLike(text) { return .walletConnect(text) }
         if let code = DAppPairingLink.code(fromScanned: text) { return .pairing(code: code) }
 
         // Some wallets write an address as a `tezos:` URI.

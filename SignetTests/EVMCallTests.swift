@@ -107,8 +107,8 @@ struct SendToEVMAddressTests {
         #expect(send.step == .confirm)
         #expect(send.estimate?.total == Decimal(string: "1.5013"))   // the mock's fee plus the call's tez: the amount reached the call
         await send.send()
-        #expect(send.sent?.hash == "ooMockEVMCall")
-        #expect(send.evmTransactionHash == nil)   // the mock's hash is not a real operation hash
+        #expect(send.sent?.hash == MockChainService.mockEVMCallHash)
+        #expect(send.evmTransactionHash == EVMCall.transactionHash(forOperation: MockChainService.mockEVMCallHash))   // the mock's hash is not a real operation hash
     }
 
     @Test func namesOurOwnAccountsEVMAddressesAndRefusesTheSendersOwn() async {

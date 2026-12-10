@@ -684,6 +684,12 @@ automatic download is off by default. The updater is not started under the test 
   `TezosXMini`, `Layer2Branding.miniLogo`, the coin with a much bigger yellow X and a smaller
   ꜩ, since the full logo is hard to tell from the Tezos coin at 16 points), or the text L1 /
   L2 (an accent-coloured L2 capsule on rows and tiles).
+  **Show EVM address** (`ShowEVMAddress`, UserDefaults `showEVMAddress`, off by default,
+  ignored under the test host): the header shows the account's EVM address (EIP-55, shortened
+  and set like the Tezos address, with a copy button) under its Tezos address, only once
+  `WalletViewModel.linkedEVMAddress` says the alias is linked on the network's Etherlink
+  (`refreshLinkedEVMAddress`, run with every refresh and when the setting changes); an
+  unlinked alias is never shown, since tez sent to it would be stuck.
 - **Appearance.** `Appearance` (OS / Light / Dark) lives in UserDefaults and is applied app-wide via
   `NSApp.appearance` by the `appliesStoredAppearance()` modifier on the root views.
 - **Menus.** The burger menu (`AppMenuButton`) and the menu-bar "Operations" menu in `SignetApp`
@@ -927,6 +933,60 @@ automatic download is off by default. The updater is not started under the test 
   signature, ERC-6492-wrapped with the gateway's `materializeAlias` while the alias has no code
   (see `docs/spec/EVMdapps.md`; not built yet). `EVMCallTests`,
   `test/bridge.cjs`, and `EtherlinkLiveTests.callsTheEVMSideOfPreviewnetFromATezosAccount`.
+  **WalletConnect (EVM dApps, December 2026, branch `claude@walletconnect`).** Signet's own
+  implementation of the WalletConnect v2 wallet side, from the protocol rather than Reown's
+  SDK, whose "WalletConnect Community License" (August 2025: 500 MAU cap, Reown owns changes)
+  does not suit an MIT app (Chris's decision, 10 December 2026). **The protocol is a JavaScript
+  library in the bridge, `TaquitoBridge/src/walletconnect/`** (Chris's decision, 10 December
+  2026, so the Windows and GTK ports, which embed the same bundle, share it; self-contained, no
+  Signet imports, MIT, fit to be split out or offered to octez.js later): `protocol.js` (the
+  `wc:` URI, X25519 + HKDF-SHA256 session keys, topics, ChaCha20-Poly1305 type 0/1 envelopes,
+  the relay's EdDSA JWT, JSON-RPC with ids kept as decimal strings since they pass 2^53, error
+  codes, proposals and the eip155 namespace Signet approves), `evm.js` (reading
+  `eth_sendTransaction` into `{to, data, mutez}`, EIP-191 and EIP-712 digests, the alias
+  signature: raw 64 bytes, ERC-6492-wrapped with the gateway's `materializeAlias` while the
+  alias has no code, and `evmTransactionHash`), `relay.js` (`RelayClient` over any standard
+  WebSocket: `irn_subscribe`/`irn_batchSubscribe`/`irn_publish`/`wc_approveSession`, acks,
+  back-off reconnect) and `wallet.js` (`WalletConnectWallet`: pairs, keeps sessions, queues
+  proposals (4) and requests (16), answers `eth_accounts`, `eth_chainId` and
+  `wallet_switchEthereumChain` itself, refuses other chains (4902), other addresses (4100),
+  other methods (4200, `eth_sign` included) and typed data whose domain names another chain).
+  `test/walletconnect.cjs` checks it against vectors from @noble/*, @walletconnect/relay-auth
+  (MIT) and viem, and plays a dApp end to end. `src/walletconnect-host.js` is Signet's glue
+  (`wcStart`, `wcPair`, `wcApprove`, `wcReject`, `wcRespondError`, `wcRespondTransaction`,
+  `wcRespondSignature`, `wcDisconnect`, `wcSnapshot`; none signs). A host provides three
+  things: `__signet.websocketOpen/Send/Close` (the polyfills' `NativeWebSocket`, handed to the
+  relay client explicitly and never installed as a global, so the Octez Connect SDK cannot see
+  it), `__signet.storageGet/Set("state")` and `__signet.walletConnectEvent`. On macOS
+  `WalletConnectManager` (per wallet directory) runs it in a `TaquitoBridge` of its own (a read
+  timing out on the shared bridge cannot drop a session; a "stopped" event restarts it from
+  disk), with `WalletConnectStorage` (private `walletconnect.json`, not backed up) and
+  `WalletConnectSocketPolicy.factory`, which opens `wss://relay.walletconnect.org` and nothing
+  else (`URLSessionBridgeWebSocket`, 1 MB frames; a bridge without a factory refuses every
+  socket); it mirrors the library's snapshots (`WalletConnect.Snapshot`, decoded item by item)
+  for the sheets. The relay needs the Reown project id in `Info.plist`
+  `SignetWalletConnectProjectID` (empty: `WalletConnect.projectID` is `nil`, the sheet says so
+  and nothing pairs). Sheets (`WalletConnectSheets.swift`): "EVM dApps…" (both menus, under
+  dApps, when `canUseWalletConnect`) pastes a `wc:` code (Scan QR code classifies
+  `.walletConnect`; `signet://wc?uri=…` links too) and lists sessions; the proposal sheet picks
+  the account (`walletConnectAccounts`: tz1–tz3 that sign) and chain (`walletConnectChains`:
+  each offered network's Layer 2 with `l2EVMChainID`); the request sheet shows the call or
+  message. `eth_sendTransaction` is `estimateWalletConnect` / `approveWalletConnect` (an
+  `EVMCall` through `%call`, approved limits, an outstanding operation from the account waited
+  for first, a lost reply waited on and never re-signed, then `respondTransaction` with the
+  operation hash). `personal_sign` and `eth_signTypedData_v4` are `signWalletConnect`: the key
+  signs the library's 32-byte digest with no watermark (Taquito hashes it with Blake2b, which
+  is what the `AliasForwarder`'s ERC-1271 checks) and `respondSignature` passes whether the
+  alias has code (`evmCodeReader`). `WalletConnectTests` runs the real bridge behind a fake
+  relay socket with a CryptoKit dApp. **Live, 10 December 2026:** Chris paired with metals.io
+  through the real relay (Signet's own Reown project id, `Info.plist`) and signed its login
+  message with the alias, both with a linked account (plain 64-byte signature) and with a fresh,
+  never-linked one (ERC-6492-wrapped). A transaction went through too: from the Etherlink
+  Blockscout explorer (explorer.etherlink.com, Write contract over WalletConnect), WXTZ
+  `approve(0x…01, 0)`, EVM tx `0xfa57e07d…`, status 1, `Approval` logged by WXTZ with the
+  alias as owner. dApps that check the alias's EVM balance first (metals.io) refuse before
+  asking: the alias's balance is always 0, which only Etherlink can change. Privy's own WalletConnect sign-in fails on Etherlink, apparently Privy's ERC-1271 chain
+  gating (its accept-all diagnostic fails too), not Signet.
   **Move assets.** "Move assets…" (both menus, under Bridge, enabled by
   `WalletViewModel.canMoveAssets`) opens `MoveAssetsSheet`: From (an implicit account we can
   sign for, `moveSources`, the selected one first) and To (any other implicit account in the
