@@ -4,16 +4,16 @@
 
 ## The verdict
 
-**Feasible for transactions; not for message signatures.**
+**Feasible, for transactions and (on Etherlink) for message signatures.**
 
 The account a dApp sees is the Tezos account's EVM alias, and that alias has no private key.
 
-- **Transactions work.** Every transaction can be carried out as a Michelson operation signed by the tz key, a NAC call through the gateway, in which the EVM call runs with `msg.sender` = the alias. Signet already does exactly this for Link and for withdrawals (`%call_evm` to `KT18oDJJ…`).
-- **Message signatures don't.** A signature-based login (Sign-In with Ethereum), a `personal_sign` or an EIP-712 signature such as a permit or an off-chain order cannot be checked against the alias:
-  - The rescue account spec (tz-alias-recovery `SPEC.md` §5) says outright: "There is no ERC-1271".
-  - On Etherlink itself the clone is never deployed at all: its init code reverts when the GUARD address has code, which the Tezos X kernel gives it.
-
-So Signet can be a "send transactions" wallet for EVM dApps, as smart-account wallets are, and must refuse signing requests clearly.
+- **Transactions work.** Every transaction can be carried out as a Michelson operation signed by the tz key, a NAC call through the gateway, in which the EVM call runs with `msg.sender` = the alias. Signet already does this for Link, withdrawals and Send to a 0x address.
+- **Message signatures work where the verifier uses ERC-1271.** *(Corrected 10 December 2026; this note first said they could not work.)* On Etherlink a materialized alias is an EIP-7702 delegation to the kernel's `AliasForwarder` (`0xff…ffff08`), whose `isValidSignature(hash, sig)` checks a plain Tezos signature against the tz1/tz2/tz3 key stored at materialization, through the `verifyTezosSignature` precompile (`0xff…0a`). The rescue account spec's "There is no ERC-1271" is about the rescue clones on other chains, not Etherlink. Source: Anthony L (author of tezos-x-wallet), and Alex Skene's `github.com/trilitech/privy-1271-test-dapp` (`TEZOS-X-ALIASES.md`), verified on Etherlink mainnet with viem, thirdweb and Privy:
+  - The bytes signed are **`blake2b_256(hash)`**, i.e. the tz key RAW-signs the 32-byte EIP-191 (`personal_sign`) or EIP-712 digest with no watermark, exactly as Taquito's `signer.sign(hex)` does. The signature is the raw 64 bytes (edsig/spsig1/p2sig decoded), not 65-byte `r‖s‖v`.
+  - **Before materialization**, wrap it in ERC-6492 with the runtime gateway precompile as the "factory": `abi.encode(0xff00…0007, materializeAlias("tezos", tz, publicKey), sig) ‖ 0x6492…6492`. `materializeAlias` is permissionless and works under `eth_call`, so verifiers that support 6492 accept it without anything on chain.
+  - **Limits we cannot fix:** a verifier that only does `ecrecover` (many self-hosted SIWE checks) always fails; Privy checks ERC-1271 only on chains it has enabled (Etherlink mainnet since November 2026); thirdweb's in-app SDK hard-codes chain 1 for SIWE.
+  - **Which keys can sign:** clear, encrypted and remote keys can sign 32 raw bytes. The Ledger Tezos app is unlikely to sign raw bytes, and AirGap signs operations only. Signing exactly 32 bytes we hashed ourselves can never be an operation, block or consensus signature (those are longer and watermarked), so this does not weaken S03's rule for Tezos `sign_payload`.
 
 ## What works and what doesn't
 
@@ -22,7 +22,8 @@ So Signet can be a "send transactions" wallet for EVM dApps, as smart-account wa
 | connect (`eth_accounts`, `eth_requestAccounts`, `eth_chainId`) | the alias, on Etherlink's EVM chain id (42793 mainnet, 127823 Shadownet, Previewnet's own) |
 | `eth_sendTransaction {to, data, value, gas?}` | the gateway's generic `%call` with the calldata as body (see the spike: any selector works; octez.js's `buildMichelsonToEvmCall` only knows a handful of signatures) → the approved-limits path (estimate, show, sign with any key kind Signet signs with: clear, encrypted, Ledger, AirGap, remote) → inject on the Layer 2 Michelson node → answer `getEthereumTransactionHash(opHash)`, the synthetic EVM transaction the dApp then polls for a receipt |
 | `wallet_switchEthereumChain` | only between Etherlink networks Signet has Layer 2 on for; else error 4902 |
-| `personal_sign`, `eth_sign`, `eth_signTypedData*` | refused (EIP-1193 error 4200, "unsupported method") with an explanation in the sheet; a dApp that requires a sign-in will not work |
+| `personal_sign`, `eth_signTypedData_v4` | Signet hashes the message itself (EIP-191 / EIP-712), shows it, RAW-signs the 32-byte digest with the tz key and answers the 64-byte signature, ERC-6492-wrapped while the alias has no code. Works with verifiers that fall back to ERC-1271 |
+| `eth_sign` (signs an arbitrary hash) | refused (4200): the user cannot see what they sign |
 | `eth_signTransaction`, `eth_sendRawTransaction` | refused: there is no EVM key |
 | reads (`eth_call`, `eth_getBalance`, …) | not ours: dApps read through their own RPC |
 
@@ -84,16 +85,18 @@ Use Reown's native Swift SDK, `reown-com/reown-swift` (`ReownWalletKit`, 2.4.1 o
    - the account's tez live on the Michelson side and the forwarder passes anything sent to the alias straight on;
    - a dApp that checks the XTZ balance before enabling a button, or estimates gas with a value, will balk;
    - ERC-20s and NFTs are held by the alias, so token balances are right.
-   Ask Trilitech whether the EVM node can report the tz account's balance for its alias (`eth_getBalance`), as a unified balance. This is the second request beside ERC-1271.
+   Chris was told (9 December 2026) this is not a problem in practice.
 5. Receipts work, so dApps that wait for confirmation will see it.
 
-## Plan, on branch `claude@evm-dapps`
+## Plan
 
-1. **Bridge calls — done (28 November 2026):** `evmCallParams` / `estimateEvmCall` / `sendEvmCall` in `src/bridge.js` on the approved-limits path (raw-calldata `%call`), offline tests of the parameter, and a live Previewnet test repeating spike B to D through `TaquitoChainService`. Unknowns 1 to 5 are answered by the spike above.
-2. **Reown WalletKit:** pairing, session proposal and request queue, behind a protocol with a mock for tests.
-3. **Sheets:** "EVM dApps…" (pair and sessions), the request sheet, Scan QR and `wc:` links.
-4. **Mainnet:** after Horus is live and the spike has been repeated on mainnet with small amounts.
+1. **Bridge calls — done (28 November 2026):** `evmCallParams` / `estimateEvmCall` / `sendEvmCall` in `src/bridge.js` on the approved-limits path (raw-calldata `%call`), offline tests of the parameter, and a live Previewnet test.
+2. **Send to a 0x address — done (9 December 2026), merged into main.**
+3. **WalletConnect (Reown WalletKit):** pairing, session proposal and request queue, behind a protocol with a mock for tests.
+4. **Sheets:** "EVM dApps…" (pair and sessions), the request sheet, Scan QR and `wc:` links.
+5. **Message signing** as above, with the privy-1271 test dApp as the first check.
+6. **Listing:** a "Wallet" project in the WalletConnect dashboard, submitted as a Desktop Wallet for WalletGuide. It only adds an "open the app" button, and RainbowKit, ConnectKit and Privy show short lists of their own, so pasting or scanning the generic `wc:` URI stays the path that works everywhere (Anthony L).
 
-## Worth asking Trilitech
+## octez.js
 
-The one change that would make sign-in work: if the alias account on Etherlink (the kernel's forwarder) implemented ERC-1271 `isValidSignature`, verifying a Tezos signature with the same rules as `execute` (§3/§4 of the rescue spec), then `personal_sign` and EIP-712 could be answered with a tz signature, and SIWE-style logins would work for every Tezos wallet. The same would hold for the rescue account on other chains. Not in v1, which is frozen.
+Anthony L suggests octez.js's `buildMichelsonToEvmCall`, `toTransferParams` and `getEthereumTransactionHash` rather than the relayer. Signet keeps the raw-calldata `%call` for dApp calls, since `buildMichelsonToEvmCall` needs each method's signature; that builder, and the 1271 signature wrapping, are the parts worth offering to `octez.js-tezosx`.

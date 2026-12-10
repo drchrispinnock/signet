@@ -52,6 +52,8 @@ This is the same model smart-account wallets use.
 
 ## Open issue: message signing
 
+*Answered 10 December 2026: on Etherlink the alias's `AliasForwarder` does implement ERC-1271 with Tezos signature checks. See "The verdict" in `EVMdapps.md`.*
+
 dApps also use `personal_sign` and `eth_signTypedData_v4`, for example for Sign-In with Ethereum, permits and off-chain orders.
 
 - For contract accounts, these signatures verify only via **ERC-1271** `isValidSignature`. Before the account is deployed, the dApp must also support **ERC-6492**.
