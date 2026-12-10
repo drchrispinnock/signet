@@ -165,13 +165,13 @@ struct WalletIdentityView: View {
         }
     }
 
-    /// The account's EVM address (experimental "Show EVM address"), only once it is linked.
+    /// The account's EVM address (experimental "Show EVM address"), only once it is linked,
+    /// shortened and set like the Tezos address.
     private func evmLine(_ evm: EVMAddress) -> some View {
         HStack(spacing: 6) {
-            Image(nsImage: ChainSidePicker.smallLogo(Brand.l2MiniLogo, points: 14))
-                .accessibilityHidden(true)
-            Text(evm.shortened)
-                .font(.callout.monospaced())
+            // Cut and set exactly like the Tezos address above it.
+            Text("\(evm.checksummed.prefix(11))...\(evm.checksummed.suffix(8))")
+                .font(.body.monospaced())
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .fixedSize()
