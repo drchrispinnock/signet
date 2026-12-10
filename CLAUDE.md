@@ -972,7 +972,9 @@ automatic download is off by default. The updater is not started under the test 
   signs the library's 32-byte digest with no watermark (Taquito hashes it with Blake2b, which
   is what the `AliasForwarder`'s ERC-1271 checks) and `respondSignature` passes whether the
   alias has code (`evmCodeReader`). `WalletConnectTests` runs the real bridge behind a fake
-  relay socket with a CryptoKit dApp. Not yet exercised against a real dApp or relay.
+  relay socket with a CryptoKit dApp. **Live, 10 December 2026:** Chris paired with metals.io
+  through the real relay (Signet's own Reown project id, `Info.plist`) and signed its login
+  message with the alias; transactions (`eth_sendTransaction`) not yet exercised live.
   **Move assets.** "Move assets…" (both menus, under Bridge, enabled by
   `WalletViewModel.canMoveAssets`) opens `MoveAssetsSheet`: From (an implicit account we can
   sign for, `moveSources`, the selected one first) and To (any other implicit account in the
