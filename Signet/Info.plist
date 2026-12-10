@@ -32,7 +32,7 @@
 	<key>NSCameraUseContinuityCameraDeviceType</key>
 	<true/>
 	<key>SignetWalletConnectProjectID</key>
-	<string></string>
+	<string>1ea6a685fd60489fba3ca8f31ae4c909</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Crypto exchanges may need your microphone during identity verification when you buy tez.</string>
 	<key>CFBundleDevelopmentRegion</key>
