@@ -76,11 +76,13 @@ struct NFTClassificationTests {
         #expect(rows.count == 6)
         let nfts = TzKTService.nfts(from: rows)
 
-        #expect(nfts.map(\.name) == ["United in Baking", "Captain Stake", "NFT"])
+        #expect(nfts.map(\.name) == ["United in Baking", "Captain Stake", "Clip", "NFT"])
+        // A video with no still to show is still listed, with a placeholder tile.
+        #expect(nfts[2].imageURLs.isEmpty && nfts[2].isMoving && !nfts[2].artifactURLs.isEmpty)
         #expect(nfts[0].date == ISO8601DateFormatter().date(from: "2026-10-21T16:48:10Z") && nfts[0].artifactMime == "image/jpeg" && !nfts[0].isMoving)
         #expect(nfts[1].date == nil && nfts[1].artifactMime == "image/png")
         // A video with only a marketplace's placeholder still is shown as that still, marked as a video.
-        #expect(nfts[2].date == ISO8601DateFormatter().date(from: "2026-10-21T16:00:00Z") && nfts[2].isMoving && nfts[2].imageURLs.count == IPFS.gateways.count)
+        #expect(nfts[3].date == ISO8601DateFormatter().date(from: "2026-10-21T16:00:00Z") && nfts[3].isMoving && nfts[3].imageURLs.count == IPFS.gateways.count)
         #expect(nfts[0].id == "KT1RJ6PbjHpwc3M5rw5s2Nbmefwbuwbdxton:634799")
         // displayUri comes first, then thumbnailUri and the image artifact as fallbacks, one URL per gateway each.
         #expect(nfts[0].thumbnailURL?.absoluteString == "https://ipfs.filebase.io/ipfs/QmNrhZHUaEqxhyLfqoq1mtHSipkWHeT31LNHb1QEbDHgnc")
