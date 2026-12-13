@@ -7,7 +7,7 @@ struct SignetApp: App {
     static let gettingStartedURL = URL(string: "https://leanpub.com/read/tezossignet/ID110-starting_1_Getting")!
     /// Signet's website, opened from the Help menu.
     static let websiteURL = URL(string: "https://signetwallet.org")!
-    static var isTestHost: Bool { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil }
+    nonisolated static var isTestHost: Bool { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil }
 
     init() {
         // Session-only keys live in memory (`SessionKeyStore`); a core dump would write that
@@ -15,7 +15,17 @@ struct SignetApp: App {
         // ever produced either.
         var none = rlimit(rlim_cur: 0, rlim_max: 0)
         setrlimit(RLIMIT_CORE, &none)
+        _ = Self.testHostActivity
     }
+
+    /// The test host never shows a window the user looks at, so macOS treats it as a background
+    /// app and App Nap throttles its timers. On a busy Mac that held every `Task.sleep`, every
+    /// bridge `setTimeout` and Swift Testing's own time limits for good, and the full suite froze
+    /// after about 110 tests (December 2026). An activity for the life of the process keeps it
+    /// out of App Nap. Never begun outside the test host.
+    nonisolated(unsafe) private static let testHostActivity: NSObjectProtocol? = isTestHost
+        ? ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "Running SignetTests")
+        : nil
 
     /// The app's model. Under the test host it is built on in-memory stores only (S24): no wallet
     /// directory is read, no backup is scheduled, no dApp storage or client is touched, so tests
