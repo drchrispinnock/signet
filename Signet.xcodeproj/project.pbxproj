@@ -81,6 +81,7 @@
 		49007ED6467AA6F2D6205E8C /* QRCodeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 822144910E1FB03FD7D270CA /* QRCodeTests.swift */; };
 		4ACA932923F60F1B97587CFC /* DomainListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 939D1D6506C5A4DD7EF8ED92 /* DomainListView.swift */; };
 		4AED8C1726FA50A22393D834 /* NFT.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D36824F9FB49AF03A6D12F1 /* NFT.swift */; };
+		4C82A1A89EC396E3DC1B6FE8 /* DataURI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AA12479A97E0D175F8994F7 /* DataURI.swift */; };
 		4EC9E16CA50BB4796AE325A2 /* AddMultisigSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12936EA2EEA811A1C3BCFDE3 /* AddMultisigSheet.swift */; };
 		4F54FA31553D267CCB65ED14 /* TezBalanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 615D6FE8AD0414A111187FBF /* TezBalanceTests.swift */; };
 		50792839D535B3E943B28407 /* TransferDomainSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AE14F055F056CF294DCFA48 /* TransferDomainSheet.swift */; };
@@ -221,6 +222,7 @@
 		E268E7065A4B0ED0CA903D9F /* WalletViewModel+RemoteSigner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C629669D474B803E4D3919C /* WalletViewModel+RemoteSigner.swift */; };
 		E39FD7B69DFF8447FA398A56 /* SendViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68A977FC2E863E73A21EF39F /* SendViewModel.swift */; };
 		E428724605E404E9B227878E /* DAppRequest.swift in Sources */ = {isa = PBXBuildFile; fileRef = F940745F8842D7E206AB1B3D /* DAppRequest.swift */; };
+		E5262C02C92A982106678357 /* DataURITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4335026E936F3E024B26A085 /* DataURITests.swift */; };
 		E58D4BECB119DAFCC02AB600 /* ShieldedTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B608852FCC414F389A5B28DD /* ShieldedTests.swift */; };
 		E78CAA6A3DAF9048F5B41A3F /* Layer2BrandingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD8D5F2AB063170BE7762A25 /* Layer2BrandingTests.swift */; };
 		E7EA15D2639194B6837F7822 /* SessionKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0678EA4CF0B0ADB9DEBC3FB9 /* SessionKeys.swift */; };
@@ -308,6 +310,7 @@
 		41AADDEDE2F5B7EE9F4DFF8F /* OctezConnectCryptoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OctezConnectCryptoTests.swift; sourceTree = "<group>"; };
 		42FFEDDCB3BE24F2E5C54DE0 /* Governance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Governance.swift; sourceTree = "<group>"; };
 		431B3F62BFE0A8A65B9F194C /* OctezConnectStorage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OctezConnectStorage.swift; sourceTree = "<group>"; };
+		4335026E936F3E024B26A085 /* DataURITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataURITests.swift; sourceTree = "<group>"; };
 		4339A580A4088A3D82710DAF /* TestHostIsolationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestHostIsolationTests.swift; sourceTree = "<group>"; };
 		444085BD9DAB3B58F5D40A9E /* NetworkSettingsControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkSettingsControls.swift; sourceTree = "<group>"; };
 		445064DD790420A57A0362DD /* Network.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Network.swift; sourceTree = "<group>"; };
@@ -316,6 +319,7 @@
 		47DEB85641DED691823EF5B1 /* ChainSidePicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChainSidePicker.swift; sourceTree = "<group>"; };
 		47FE2BC2AF8F71DD92C4A9BF /* GettingStartedView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GettingStartedView.swift; sourceTree = "<group>"; };
 		49EBC889E951D255F516827F /* NodeMonitorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NodeMonitorTests.swift; sourceTree = "<group>"; };
+		4AA12479A97E0D175F8994F7 /* DataURI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataURI.swift; sourceTree = "<group>"; };
 		4AD2923CC5C89DA1FF23B263 /* TezBalance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TezBalance.swift; sourceTree = "<group>"; };
 		4B5133556944367214FA9041 /* SendSheet+Preview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SendSheet+Preview.swift"; sourceTree = "<group>"; };
 		4D4B9106C1A9902CED9500D0 /* IPFS.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IPFS.swift; sourceTree = "<group>"; };
@@ -598,6 +602,7 @@
 				A8F7142388FBD9770414F6F0 /* Base58.swift */,
 				4E5E2324BFDBC6E3F5919159 /* DAppPairingLink.swift */,
 				F940745F8842D7E206AB1B3D /* DAppRequest.swift */,
+				4AA12479A97E0D175F8994F7 /* DataURI.swift */,
 				68B7A436DA762212297F545D /* DomainReminders.swift */,
 				1F65795A4757E28C3485E4E9 /* EtherlinkGovernance.swift */,
 				B465C437CF7BD55110A64D77 /* EVMCall.swift */,
@@ -655,6 +660,7 @@
 				F40F8F2DB772570AC376B579 /* DAppsSheetTests.swift */,
 				4FC5EC72CF05A4295B4E4DA2 /* DAppStartupTests.swift */,
 				3E46F73256A892AA7016BC04 /* DAppTests.swift */,
+				4335026E936F3E024B26A085 /* DataURITests.swift */,
 				95514FD5B20DF65B301862E9 /* DomainRemindersTests.swift */,
 				6A04241607A50B6B10366EF0 /* DomainsTabTests.swift */,
 				E360948819674817D50E6D77 /* DomainTransferTests.swift */,
@@ -990,6 +996,7 @@
 				E428724605E404E9B227878E /* DAppRequest.swift in Sources */,
 				3FA928776966346A3F440200 /* DAppRequestSheet.swift in Sources */,
 				90A093F90DFDF276E4BA30C0 /* DAppsSheet.swift in Sources */,
+				4C82A1A89EC396E3DC1B6FE8 /* DataURI.swift in Sources */,
 				FB5AA3515709B493AD2B8443 /* DelegateRowView.swift in Sources */,
 				5B59E3914CCAB9F3D6BB5E21 /* DeveloperSettings.swift in Sources */,
 				37A603F12FFBF751DCE054D2 /* DisclaimerAlert.swift in Sources */,
@@ -1136,6 +1143,7 @@
 				F8A1236DC9F093F43745C925 /* DAppStartupTests.swift in Sources */,
 				D773B43372E1FBDED1176B97 /* DAppTests.swift in Sources */,
 				9023F25D11DF4892682050E7 /* DAppsSheetTests.swift in Sources */,
+				E5262C02C92A982106678357 /* DataURITests.swift in Sources */,
 				1E58B28BB008021DE7777CC1 /* DomainRemindersTests.swift in Sources */,
 				AD54FF4DB11D7541ECBC485C /* DomainTransferTests.swift in Sources */,
 				B8AC048520810D1A15C24AC9 /* DomainsTabTests.swift in Sources */,

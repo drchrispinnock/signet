@@ -74,6 +74,13 @@ struct NFTDownloader: Sendable {
         var from: URL?
         for url in candidates {
             try Task.checkCancellation()
+            if DataURI.isDataURL(url) {
+                // An on-chain image: the bytes are already here.
+                guard let inline = DataURI(url: url) else { continue }
+                fetched = Fetched(data: inline.data, contentType: inline.mimeType)
+                from = nil
+                break
+            }
             do {
                 fetched = try await fetch(url)
                 from = url
@@ -87,7 +94,7 @@ struct NFTDownloader: Sendable {
                 continue
             }
         }
-        guard let fetched, let from else { throw Failure.unavailable }
+        guard let fetched else { throw Failure.unavailable }
         let name = Self.fileName(for: nft, contentType: fetched.contentType, declaredType: usesArtifact ? nft.artifactMime : nil, url: from)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let file = directory.appendingPathComponent(name, isDirectory: false)
