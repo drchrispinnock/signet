@@ -110,7 +110,10 @@ enum IPFS {
     /// URL passes through as the only candidate when it is HTTPS to a public host; anything
     /// else (http, credentials, loopback, link-local, private ranges, local names) yields none,
     /// so token metadata cannot make the wallet poke at services on this machine or its network.
+    /// An inline image (`data:image/…`, `DataURI`) is its own single candidate, in canonical
+    /// base64 form; it needs no request at all.
     static func candidateURLs(for uri: String) -> [URL] {
+        if let inline = DataURI.imageURL(for: uri) { return [inline] }
         if let path = contentPath(of: uri) {
             return gateways.compactMap { gatewayURL($0, path) }
         }
@@ -126,8 +129,8 @@ enum IPFS {
         return EndpointPolicy.isPublicHTTPS(url) ? [url] : []
     }
 
-    /// The preferred HTTPS URL for `uri`, or `nil`.
+    /// The preferred HTTPS URL for `uri`, or `nil` (an inline image has none).
     static func httpURL(for uri: String) -> URL? {
-        candidateURLs(for: uri).first
+        candidateURLs(for: uri).first { !DataURI.isDataURL($0) }
     }
 }

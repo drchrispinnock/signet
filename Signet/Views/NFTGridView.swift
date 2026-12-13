@@ -119,7 +119,8 @@ struct NFTContextMenu: View {
                     Button("Open on objkt.com") { NSWorkspace.shared.open(url) }
                 }
             }
-            if let url = nft.artifactURLs.first {
+            // An inline artifact has nothing for the browser to open; Download saves it.
+            if let url = nft.artifactURLs.first(where: { !DataURI.isDataURL($0) }) {
                 Button(nft.isMoving ? "View Artwork (plays in the browser)" : "View Artwork") { NSWorkspace.shared.open(url) }
             }
             Divider()

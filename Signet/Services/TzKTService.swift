@@ -90,6 +90,8 @@ struct TzKTService: Sendable {
     /// Reply caps (S19): a page of 200 rows with metadata stays well inside this; one account record is far smaller.
     static let pageBytes = 4 << 20
     static let recordBytes = 256 << 10
+    /// One `token_metadata` entry: room for an inline image of a few megabytes, hex-encoded.
+    static let tokenInfoBytes = 4 << 20
     /// At most this many pages per snapshot; beyond that the portfolio is reported as partial.
     static let maxPages = 5
 
@@ -146,7 +148,10 @@ struct TzKTService: Sendable {
         request.timeoutInterval = 15
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.cachePolicy = .reloadIgnoringLocalCacheData
-        let reply = try await BoundedHTTP.data(for: request, session: session, limit: Self.recordBytes, json: .record)
+        // Fully on-chain tokens keep their artwork here as a `data:` URI, hex-encoded, so one
+        // value can be far longer than a record's usual strings.
+        let limits = BoundedHTTP.JSONLimits(depth: 32, nodes: 20_000, string: Self.tokenInfoBytes)
+        let reply = try await BoundedHTTP.data(for: request, session: session, limit: Self.tokenInfoBytes, json: limits)
         guard reply.isSuccess, !reply.data.isEmpty else { return nil }
         return Self.parseTokenInfo(reply.data)
     }
@@ -209,7 +214,10 @@ struct TzKTService: Sendable {
         return balances.compactMap { row in
             guard let metadata = row.token.metadata, metadata.decimalPlaces == 0 else { return nil }
             let images = bestImageURLs(in: metadata)
-            guard !images.isEmpty else { return nil }
+            // A token that names artwork is an NFT even when Signet cannot show that artwork
+            // (an HTML or video artifact with no still, a host it will not contact): its tile
+            // is a placeholder, but it is listed, so it can be seen, transferred and moved.
+            guard !images.isEmpty || hasArtwork(metadata) else { return nil }
             var nft = NFT(
                 id: "\(row.token.contract.address):\(row.token.tokenId)",
                 contract: row.token.contract.address,
@@ -223,6 +231,13 @@ struct TzKTService: Sendable {
             nft.artifactURLs = metadata.artifactUri.map(IPFS.candidateURLs(for:)) ?? []
             nft.isTransferable = metadata.isTransferable ?? true
             return nft
+        }
+    }
+
+    /// The metadata names some artwork, whether or not Signet can load it.
+    static func hasArtwork(_ metadata: TokenBalance.Token.Metadata) -> Bool {
+        [metadata.artifactUri, metadata.displayUri, metadata.thumbnailUri].contains {
+            !($0?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
         }
     }
 
@@ -243,7 +258,8 @@ struct TzKTService: Sendable {
         var uris = [metadata.displayUri, metadata.thumbnailUri].compactMap { $0 }
         if let artifact = metadata.artifactUri {
             let mime = metadata.formats?.first { $0.uri == artifact }?.mimeType ?? ""
-            if mime.hasPrefix("image/") { uris.append(artifact) }
+            // An inline image states its own type.
+            if mime.hasPrefix("image/") || DataURI.parse(artifact) != nil { uris.append(artifact) }
         }
         var urls: [URL] = []
         for uri in uris {

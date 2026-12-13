@@ -40,7 +40,8 @@ struct ArtworkPolicyTests {
         "https://nas.local/a.png",                          // mDNS
         "https://user:secret@example.org/a.png",            // credentials
         "file:///etc/passwd",
-        "data:image/png;base64,AAAA",
+        "data:text/html;base64,PGgxPmhpPC9oMT4=",          // inline, but not an image
+        "data:image/png;base64,!!!!",                       // inline, but not base64
     ])
     func dropsUnsafeArtworkURLs(uri: String) {
         #expect(IPFS.candidateURLs(for: uri).isEmpty)
