@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 /// Reads from a Layer 2's EVM JSON-RPC node (`Network.l2EVMRPCURL`): what a dApp sees of a call
 /// Signet made through the gateway. Signet never sends EVM transactions here; it only checks

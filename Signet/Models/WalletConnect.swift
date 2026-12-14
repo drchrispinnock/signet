@@ -139,18 +139,41 @@ enum WalletConnect {
 
     /// The relay's project id, from `Info.plist` (`SignetWalletConnectProjectID`); `nil` when the
     /// build has none, and then WalletConnect is shown but cannot pair.
+    #if canImport(AppKit)
     static var projectID: String? {
         let value = (Bundle.main.object(forInfoDictionaryKey: "SignetWalletConnectProjectID") as? String)?.trimmingCharacters(in: .whitespaces) ?? ""
         return value.isEmpty || value.hasPrefix("$(") ? nil : value
     }
+    #else
+    /// Off the Mac a SwiftPM build has no `Info.plist`: Signet's own project id (the one in
+    /// `Info.plist`), unless `SIGNET_WALLETCONNECT_PROJECT_ID` names another (empty: none).
+    static var projectID: String? {
+        let value = (ProcessInfo.processInfo.environment["SIGNET_WALLETCONNECT_PROJECT_ID"] ?? "1ea6a685fd60489fba3ca8f31ae4c909").trimmingCharacters(in: .whitespaces)
+        return value.isEmpty ? nil : value
+    }
+
+    /// The system named in the relay's user agent.
+    #if os(Linux)
+    static let platform = "linux"
+    #else
+    static let platform = "bsd"
+    #endif
+    #endif
 
     static var appVersion: String { (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "0" }
 
     /// Signet as dApps see it.
+    #if canImport(AppKit)
     static let metadata: [String: any Sendable] = [
         "name": "Signet", "description": "A Tezos wallet for macOS", "url": "https://signetwallet.org",
         "icons": ["https://signetwallet.org/img/signet-256.png"],
     ]
+    #else
+    static let metadata: [String: any Sendable] = [
+        "name": "Signet", "description": "A Tezos wallet", "url": "https://signetwallet.org",
+        "icons": ["https://signetwallet.org/img/signet-256.png"],
+    ]
+    #endif
 }
 
 extension Data {
