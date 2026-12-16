@@ -19,7 +19,8 @@
 #
 # Output: dist/Signet-<version>.zip, dist/Signet-<version>.dmg and dist/appcast.xml (the Sparkle
 # feed, pointing at the zip on the GitHub release for this version; the disk image is for people
-# downloading by hand and is never an update enclosure). A dist/Signet-<version>.md, if present,
+# downloading by hand and is never an update enclosure), plus dist/signet-wallet.rb, the Homebrew
+# cask for the zip (scripts/cask.sh). A dist/Signet-<version>.md, if present,
 # becomes the release notes shown in the update dialog.
 set -eu
 # Keep a failing command's status when its output is piped (zip/notarise/du below).
@@ -47,7 +48,7 @@ PACKAGES="build/packages"   # SPM checkouts; the Sparkle artifact carries genera
 REPO_URL="https://github.com/drchrispinnock/signet"
 
 echo "==> Signet $VERSION (build $BUILD_NUMBER)"
-rm -rf "$WORK" "$ZIP" "$DMG" "$DIST/appcast.xml" "$DIST/old_updates"
+rm -rf "$WORK" "$ZIP" "$DMG" "$DIST/appcast.xml" "$DIST/signet-wallet.rb" "$DIST/old_updates"
 mkdir -p "$DIST"
 
 if ! [ -d Signet.xcodeproj ]; then
@@ -97,6 +98,9 @@ if [ -n "${NOTARY_PROFILE:-}" ]; then
 fi
 
 echo "==> $(du -h "$ZIP" | cut -f1) $ZIP"
+
+# Homebrew cask, pinned to this zip's SHA-256: only once the zip is final (stapled).
+scripts/cask.sh "$VERSION" "$ZIP"
 
 # Disk image for the release page: the (by now stapled) app beside an Applications link, so a
 # first install is drag and drop. Sparkle keeps updating from the zip; only the zip is offered to

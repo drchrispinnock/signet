@@ -83,6 +83,15 @@ are Developer ID signed and notarised (identity `Developer ID Application: Chris
 ID G2 intermediate certificate is in the keychain; the workflow imports it, and it had to be
 added by hand on the development Mac.
 
+**Homebrew.** `release.sh` also writes `dist/signet-wallet.rb`, a cask pinned to the final zip's
+SHA-256 (`scripts/cask.sh <version> [zip]`, the one place the cask is written; never edit it in
+the tap). The token is `signet-wallet` because homebrew-cask's `signet` is another app, also
+installed as Signet.app. The workflow attaches the cask to the release and, after publication, its
+`homebrew` job commits it to the tap `drchrispinnock/homebrew-signet` using the
+`HOMEBREW_TAP_KEY` secret (a write deploy key of that repository); without the secret it only
+warns. The cask has `auto_updates true`, since Sparkle updates the app, and its `zap` must never
+name `~/.signet` or `~/.signet_backups`, which hold keys.
+
 **Updates (Sparkle).** The app updates itself the way iTerm2 and NetNewsWire do: the Sparkle 2
 package (`packages:` in `project.yml`) checks `SUFeedURL` from `Info.plist`, which is
 `https://github.com/drchrispinnock/signet/releases/latest/download/appcast.xml`, so the feed is
