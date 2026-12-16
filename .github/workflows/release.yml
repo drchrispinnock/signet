@@ -10,6 +10,12 @@ concurrency:
 # The appcast is signed with the SPARKLE_PRIVATE_KEY secret (the output of Sparkle's
 # `generate_keys -x`); publication requires this key.
 #
+# The Homebrew cask (signet-wallet.rb, pinned to the zip's SHA-256) is attached too, and once the
+# release is public the `homebrew` job commits it to the tap. That needs HOMEBREW_TAP_KEY, the
+# private half of a deploy key with write access to the tap repository alone; without it the job
+# only says so. It is a job of its own so a failed push can be rerun without the release job,
+# which refuses to touch a published release.
+#
 # Fail closed (S25): the release is created as a draft, so `releases/latest` never points at a
 # release whose build failed or whose assets are incomplete; it is published only after the zip
 # and the appcast are both attached. The committed bridge bundle must match a clean rebuild from
@@ -136,7 +142,7 @@ jobs:
         # With the Sparkle key configured, a release without its appcast would silently stop
         # updates: refuse to publish it.
         run: |
-          ls dist/Signet-*.zip dist/Signet-*.dmg
+          ls dist/Signet-*.zip dist/Signet-*.dmg dist/signet-wallet.rb
           if [ ! -s dist/appcast.xml ]; then
             echo "::error::SPARKLE_PRIVATE_KEY is set but no appcast.xml was produced"; exit 1
           fi
@@ -145,16 +151,54 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         # --clobber so a rerun replaces the assets (the appcast's signature must match the zip it
-        # sits beside). All three are attached before the release becomes visible.
+        # sits beside, and the cask's checksum too). All are attached before the release becomes visible.
         run: |
           [ "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)" = "true" ] || {
             echo "::error::Release was published before asset upload; refusing mutation"; exit 1; }
           gh release upload "$GITHUB_REF_NAME" \
             "dist/Signet-${GITHUB_REF_NAME#v}.zip" "dist/Signet-${GITHUB_REF_NAME#v}.dmg" \
-            dist/appcast.xml --clobber
+            dist/appcast.xml dist/signet-wallet.rb --clobber
 
       - name: Publish the release
         # Only now does releases/latest (and so the update feed) move to this version.
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release edit "$GITHUB_REF_NAME" --draft=false --latest
+
+  homebrew:
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      TAP: drchrispinnock/homebrew-signet
+      HAS_TAP_KEY: ${{ secrets.HOMEBREW_TAP_KEY != '' }}
+    steps:
+      - name: Note a missing tap key
+        if: env.HAS_TAP_KEY != 'true'
+        run: echo "::warning::HOMEBREW_TAP_KEY is not set; the cask is attached to the release but $TAP was not updated"
+
+      - name: Check out the tap
+        if: env.HAS_TAP_KEY == 'true'
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with:
+          repository: ${{ env.TAP }}
+          ssh-key: ${{ secrets.HOMEBREW_TAP_KEY }}
+
+      - name: Commit the cask to the tap
+        if: env.HAS_TAP_KEY == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p Casks
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --pattern signet-wallet.rb --dir Casks --clobber
+          git add Casks/signet-wallet.rb
+          if git diff --cached --quiet; then
+            echo "The tap already has this cask"; exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "signet-wallet ${GITHUB_REF_NAME#v}"
+          git push
