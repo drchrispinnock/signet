@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 /// What a socket opened for the bridge reports back. Text frames only: the WalletConnect relay
 /// speaks JSON-RPC.
@@ -44,6 +47,15 @@ final class URLSessionBridgeWebSocket: NSObject, BridgeWebSocket, URLSessionWebS
     init(url: URL, events: @escaping @Sendable (BridgeWebSocketEvent) -> Void) {
         self.events = events
         super.init()
+        #if canImport(FoundationNetworking)
+        // swift-corelibs-foundation crashes when a short-lived session is freed, so off the Mac
+        // every socket shares one long-lived session (never invalidated: `session` stays nil)
+        // whose delegate hands each event to the socket that owns the task.
+        let task = SharedSession.session.webSocketTask(with: url)
+        task.maximumMessageSize = Self.maximumMessageSize
+        SharedSession.router.register(self, for: task)
+        self.task = task
+        #else
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 30
         let session = URLSession(configuration: configuration, delegate: self, delegateQueue: nil)
@@ -51,6 +63,7 @@ final class URLSessionBridgeWebSocket: NSObject, BridgeWebSocket, URLSessionWebS
         task.maximumMessageSize = Self.maximumMessageSize
         self.session = session
         self.task = task
+        #endif
         task.resume()
         receive()
     }
@@ -108,3 +121,48 @@ final class URLSessionBridgeWebSocket: NSObject, BridgeWebSocket, URLSessionWebS
         finish("closed")
     }
 }
+
+#if canImport(FoundationNetworking)
+extension URLSessionBridgeWebSocket {
+    /// The one session every bridge socket uses off the Mac, and the delegate that routes its
+    /// events by task to the socket (held weakly; a finished task's entry is dropped).
+    enum SharedSession {
+        static let router = Router()
+        static let session: URLSession = {
+            let configuration = URLSessionConfiguration.ephemeral
+            configuration.timeoutIntervalForRequest = 30
+            return URLSession(configuration: configuration, delegate: router, delegateQueue: nil)
+        }()
+    }
+
+    final class Router: NSObject, URLSessionWebSocketDelegate, @unchecked Sendable {
+        private struct Weak { weak var socket: URLSessionBridgeWebSocket? }
+        private let lock = NSLock()
+        private var sockets: [ObjectIdentifier: Weak] = [:]
+
+        func register(_ socket: URLSessionBridgeWebSocket, for task: URLSessionTask) {
+            lock.withLock { sockets[ObjectIdentifier(task)] = Weak(socket: socket) }
+        }
+
+        private func socket(for task: URLSessionTask, removing: Bool = false) -> URLSessionBridgeWebSocket? {
+            lock.withLock {
+                let found = sockets[ObjectIdentifier(task)]?.socket
+                if removing { sockets[ObjectIdentifier(task)] = nil }
+                return found
+            }
+        }
+
+        func urlSession(_ session: URLSession, webSocketTask: URLSessionWebSocketTask, didOpenWithProtocol protocol: String?) {
+            socket(for: webSocketTask)?.urlSession(session, webSocketTask: webSocketTask, didOpenWithProtocol: `protocol`)
+        }
+
+        func urlSession(_ session: URLSession, webSocketTask: URLSessionWebSocketTask, didCloseWith closeCode: URLSessionWebSocketTask.CloseCode, reason: Data?) {
+            socket(for: webSocketTask)?.urlSession(session, webSocketTask: webSocketTask, didCloseWith: closeCode, reason: reason)
+        }
+
+        func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+            socket(for: task, removing: true)?.urlSession(session, task: task, didCompleteWithError: error)
+        }
+    }
+}
+#endif

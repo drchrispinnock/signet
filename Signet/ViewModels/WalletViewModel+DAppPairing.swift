@@ -122,7 +122,11 @@ extension WalletViewModel {
             try? await Task.sleep(for: .milliseconds(250))
         }
         guard dappConnecting?.attempt == attempt else { return }
-        dappConnecting?.phase = .failed("\(dappConnecting?.name ?? "The dApp") has not asked for anything yet. Connect again from the dApp if it is still waiting.")
+        // The name is read first: an optional-chained assignment begins its write to
+        // `dappConnecting` before the right-hand side runs, and reading it there too is a
+        // simultaneous access, which crashed the app 90 s after pairing with a silent dApp.
+        let name = dappConnecting?.name ?? "The dApp"
+        dappConnecting?.phase = .failed("\(name) has not asked for anything yet. Connect again from the dApp if it is still waiting.")
     }
 }
 

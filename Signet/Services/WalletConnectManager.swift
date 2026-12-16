@@ -100,6 +100,9 @@ final class WalletConnectManager {
                 "userAgent": "wc-2/js-signet-\(WalletConnect.appVersion)/macos/signet",
             ]
             if let projectID { options["projectId"] = projectID }
+            #if !canImport(AppKit)
+            options["userAgent"] = "wc-2/js-signet-\(WalletConnect.appVersion)/\(WalletConnect.platform)/signet"
+            #endif
             let snapshot = try await bridge.call("wcStart", [options])
             self.apply(snapshot)
         }
