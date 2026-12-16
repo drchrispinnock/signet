@@ -11,6 +11,14 @@ ChatGPT made the Macintosh App icon.
 
 *Disclaimer:* This is very very new software. There is absolutely no warranty. If it breaks you get to keep ALL the pieces. Use at your own risk. Keys can be kept encrypted with a password (the default on mainnet) or on a Ledger; unencrypted keys on disk are only sensible on test networks.
 
+## Install
+
+Download the disk image from the [latest release](https://github.com/drchrispinnock/signet/releases/latest), or use [Homebrew](https://brew.sh):
+
+```sh
+brew install --cask drchrispinnock/signet/signet-wallet
+```
+
 ## Frequently Asked Questions
 
 ### Why are you doing this then?
