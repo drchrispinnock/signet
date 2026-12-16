@@ -160,7 +160,22 @@ enum WalletConnect {
     #endif
     #endif
 
+    #if canImport(AppKit)
     static var appVersion: String { (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "0" }
+    #else
+    /// Off the Mac there is no Info.plist: a package build writes the version into the resource
+    /// bundle as `version`; a plain build has none.
+    static var appVersion: String {
+        #if SWIFT_PACKAGE
+        if let url = Bundle.module.url(forResource: "version", withExtension: nil),
+           let version = (try? String(contentsOf: url, encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !version.isEmpty {
+            return version
+        }
+        #endif
+        return "0"
+    }
+    #endif
 
     /// Signet as dApps see it.
     #if canImport(AppKit)
