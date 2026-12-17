@@ -438,9 +438,9 @@ struct Network: Hashable, Identifiable, Sendable {
         explorerURL: URL(string: "https://bakingnet.tzkt.io")!,
         expectedChainID: "NetXvNVUNbWHxGt"
     )
-    /// The protocol-proposal testnet of the day (Ushuaia, October 2026). teztnets.com also
-    /// aliases it as "currentnet", but TzKT names its instance after the protocol, so the entry
-    /// is the protocol's own: when the next proposal's network appears, replace this one.
+    /// The Ushuaia protocol's testnet (October 2026). teztnets.com also aliases protocol networks
+    /// ("currentnet", "proposednet"), but TzKT names its instances after the protocol, so each
+    /// entry is the protocol's own: remove this one when Ushuaianet is retired.
     static let ushuaianet = Network(
         name: "Ushuaianet",
         chain: "ushuaianet",
@@ -450,6 +450,17 @@ struct Network: Hashable, Identifiable, Sendable {
         faucetURL: URL(string: "https://faucet.ushuaianet.teztnets.com")!,
         explorerURL: URL(string: "https://ushuaianet.tzkt.io")!,
         expectedChainID: "NetXpX8WSZkAZZA"
+    )
+    /// The testnet for the Vienna protocol proposal, launched 17 December 2026.
+    static let viennanet = Network(
+        name: "Viennanet",
+        chain: "viennanet",
+        rpcURL: URL(string: "https://rpc.viennanet.teztnets.com")!,
+        tezosDomainsURL: nil,
+        tzktURL: URL(string: "https://api.viennanet.tzkt.io")!,
+        faucetURL: URL(string: "https://faucet.viennanet.teztnets.com")!,
+        explorerURL: URL(string: "https://viennanet.tzkt.io")!,
+        expectedChainID: "NetXXGRzjzGYBK5"
     )
 
     /// Weeklynet restarts every Wednesday from tezos/tezos master and its hosts carry the launch
@@ -503,7 +514,7 @@ struct Network: Hashable, Identifiable, Sendable {
     )
 
     /// Networks offered in the Networks sheet and the badge, in display order, each with its default node.
-    static var all: [Network] { [.mainnet, .shadownet, .shadownetPreviewnet, .bakingnet, .ushuaianet, .weeklynet, .quantumnet, .custom] }
+    static var all: [Network] { [.mainnet, .shadownet, .shadownetPreviewnet, .bakingnet, .ushuaianet, .viennanet, .weeklynet, .quantumnet, .custom] }
 
     static func named(_ name: String?) -> Network? {
         all.first { $0.name == name }

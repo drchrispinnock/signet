@@ -201,6 +201,7 @@ struct NodeIdentityTests {
         #expect(Network.shadownet.expectedChainID == "NetXsqzbfFenSTS")
         #expect(Network.bakingnet.expectedChainID == "NetXvNVUNbWHxGt")
         #expect(Network.ushuaianet.expectedChainID == "NetXpX8WSZkAZZA")
+        #expect(Network.viennanet.expectedChainID == "NetXXGRzjzGYBK5")
         #expect(Network.weeklynet.expectedChainID == nil && Network.quantumnet.expectedChainID == nil && Network.custom.expectedChainID == nil)
     }
 

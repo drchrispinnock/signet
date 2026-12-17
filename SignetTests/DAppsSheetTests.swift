@@ -52,4 +52,19 @@ import Testing
         await #expect(throws: Refused.self) { try await model.startPairing("OCTEZ-CODE") }
         #expect(model.dappConnecting == nil)
     }
+
+    /// Giving up on a silent dApp names it and does not crash: the line that says so once read
+    /// `dappConnecting` while writing it, which the runtime aborts on.
+    @Test @MainActor func aSilentDAppIsReportedByName() async {
+        let model = WalletViewModel(wallets: WalletViewModel.sampleWallets, chain: MockChainService())
+        model.pairDAppOverride = { _ in "Quiet dApp" }
+        model.dappFirstRequestWaitOverride = .milliseconds(50)
+        model.connectDApp("OCTEZ-CODE")
+        for _ in 0..<500 {
+            if case .failed = model.dappConnecting?.phase { break }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        guard case .failed(let why) = model.dappConnecting?.phase else { Issue.record("no failure shown"); return }
+        #expect(why.hasPrefix("Quiet dApp has not asked for anything yet"))
+    }
 }
