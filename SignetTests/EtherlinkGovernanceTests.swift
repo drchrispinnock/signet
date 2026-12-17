@@ -12,7 +12,7 @@ struct EtherlinkGovernanceTests {
         // Shown only with Layer 2 on, and never where no contract is set.
         #expect(Network.mainnet.canGovernEtherlink && !Network.mainnet.usingL2(enabled: false, node: Network.mainnet.l2RPCURL).canGovernEtherlink)
         #expect(Network.mainnet.l2On.etherlinkGovernanceProcesses == [.slow, .fast])
-        for network in [Network.shadownet, .bakingnet, .ushuaianet, .quantumnet, .custom] {
+        for network in [Network.shadownet, .bakingnet, .ushuaianet, .viennanet, .quantumnet, .custom] {
             #expect(network.etherlinkGovernance.isEmpty && !network.l2On.canGovernEtherlink, Comment(rawValue: network.name))
         }
         let fastOnly = Network.mainnet.l2On.usingEtherlinkGovernance(nil, for: .slow)
