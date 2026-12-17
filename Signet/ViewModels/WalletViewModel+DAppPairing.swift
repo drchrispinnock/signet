@@ -99,7 +99,7 @@ extension WalletViewModel {
     /// Clears the dashboard's note when the dApp's first request arrives, or says what went wrong.
     private func watchFirstRequest(attempt: UUID, kind: DAppCodeKind) async {
         let clock = ContinuousClock()
-        let deadline = clock.now + Self.dappFirstRequestWait
+        let deadline = clock.now + (dappFirstRequestWaitOverride ?? Self.dappFirstRequestWait)
         // A request the bridge refuses (or a relay error) only shows as a new `lastError`: say it
         // here rather than leave the dashboard waiting for a request that will never open.
         let errorBefore = dapps.lastError

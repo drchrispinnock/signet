@@ -136,6 +136,8 @@ final class WalletViewModel {
     var dappConnecting: DAppConnecting?
     /// Test seam: pairs a code instead of the Octez Connect or WalletConnect manager.
     var pairDAppOverride: ((String) async throws -> String)?
+    /// Shortens `dappFirstRequestWait` in tests.
+    var dappFirstRequestWaitOverride: Duration?
 
     /// Handles a `signet://` link: an Octez Connect (TZIP-10) or WalletConnect pairing link.
     /// Nothing opens for it: Signet pairs straight away, the dashboard says it is connecting,
