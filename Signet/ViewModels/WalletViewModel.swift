@@ -1654,6 +1654,39 @@ final class WalletViewModel {
         return try await chain.proofOfPossession(signer: signer)
     }
 
+    /// Which consensus and companion keys need a proof on the network's protocol; `nil` when the
+    /// node cannot say (the Baking sheet then asks for a proof only for BLS keys, as before).
+    func consensusKeyProofRule() async -> ConsensusKeyProofRule? {
+        try? await chain.consensusKeyProofRule()
+    }
+
+    /// Whether Signet can make Vienna's consensus key proof with `wallet`'s key: a key it holds in
+    /// software. A Ledger, AirGap or remote signer makes it where the key lives, and it is pasted.
+    static func canProveConsensusKey(_ wallet: Wallet) -> Bool {
+        wallet.publicKey != nil && [.unencrypted, .encrypted].contains(wallet.keyKind)
+    }
+
+    /// Vienna's proof, by `keyWallet`'s key, that the selected account (a baker) may set it as its
+    /// consensus or companion key.
+    func consensusKeyProof(by keyWallet: Wallet, passphrase: String?) async throws -> String {
+        guard let baker = selectedWallet else { throw SendViewModel.SendError.noSecretKey }
+        guard Self.canProveConsensusKey(keyWallet), let signer = try signingKey(for: keyWallet, passphrase: passphrase) else {
+            throw SendViewModel.SendError.noSecretKey
+        }
+        return try await chain.consensusKeyProof(signer: signer, delegate: baker.address)
+    }
+
+    /// Checks a pasted proof for `publicKey` against the selected account (the baker) and this
+    /// chain, so that a wrong or damaged one is worded before anything is estimated.
+    func checkPastedConsensusKeyProof(_ proof: String, publicKey: String) async throws {
+        guard let baker = selectedWallet else { throw SendViewModel.SendError.noSecretKey }
+        switch try await chain.verifyConsensusKeyProof(proof, publicKey: publicKey, delegate: baker.address) {
+        case .valid: return
+        case .wrong: throw ChainError.consensusKeyProofIncorrect
+        case .malformed: throw ChainError.consensusKeyProofMalformed
+        }
+    }
+
     /// The live chain service, for flows that run their own lookups (Send).
     var chainService: any ChainService { chain }
 
@@ -1954,8 +1987,14 @@ extension WalletViewModel {
         case other(String)
     }
 
+    /// A pasted key, address or signature without any whitespace: none of them holds any, and
+    /// text copied from a terminal or a document can carry a line break where it wrapped.
+    nonisolated static func pastedToken(_ text: String) -> String {
+        String(text.unicodeScalars.filter { !CharacterSet.whitespacesAndNewlines.contains($0) })
+    }
+
     nonisolated static func keyFieldContent(_ text: String) -> KeyFieldContent {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = pastedToken(text)
         if trimmed.isEmpty { return .empty }
         if Self.isPublicKey(trimmed) { return .publicKey(trimmed) }
         let address = Address(trimmed)

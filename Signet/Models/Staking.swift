@@ -76,7 +76,8 @@ enum StakingOperation: Hashable, Sendable {
     case stake(Decimal)
     case unstake(Decimal)
     case finalizeUnstake
-    /// `proof` is required for tz4 (BLS) keys.
+    /// `proof` is required for tz4 (BLS) keys, and from Vienna for every key
+    /// (`ConsensusKeyProofRule`).
     case updateConsensusKey(publicKey: String, proof: String?)
     case updateCompanionKey(publicKey: String, proof: String?)
     /// Needs the baker's own address because it is a transaction to self.
@@ -119,5 +120,24 @@ enum StakingOperation: Hashable, Sendable {
         case .updateCompanionKey: "Set companion key"
         case .setStakingParameters: "Set staking parameters"
         }
+    }
+}
+
+/// What a pasted consensus key proof is: one signature that proves the key for the baker, a
+/// signature that does not, or not a single well-formed signature at all.
+enum ConsensusKeyProofCheck: Sendable, Equatable {
+    case valid, wrong, malformed
+}
+
+/// Which consensus and companion keys carry a proof. Before Vienna only a BLS key proves
+/// possession, over its own public key; from Vienna every key signs a message bound to the chain
+/// and the delegate ("Tezos consensus key" ‖ chain id ‖ delegate ‖ key), and the node refuses an
+/// update without it (`missing_consensus_key_proof`). Read from the node's constants.
+enum ConsensusKeyProofRule: Sendable, Equatable {
+    case blsKeysOnly
+    case everyKey
+
+    func needsProof(for publicKey: String) -> Bool {
+        self == .everyKey || publicKey.hasPrefix("BLpk")
     }
 }
