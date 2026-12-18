@@ -9,11 +9,10 @@ import { WalletClient } from "@tezos-x/octez.connect-wallet";
 import { Serializer, setDebugEnabled, getSenderId } from "@tezos-x/octez.connect-core";
 import { Storage, defaultValues as storageDefaults } from "@tezos-x/octez.connect-types";
 import { TezosToolkit } from "@tezos-x/octez.js";
-import { StatefulAccountSigner } from "@tezos-x/octez.js";
 import { signerFor, readOnlySigner } from "./signers.js";
 import { RpcClient } from "@tezos-x/octez.js-rpc";
 import { localForger } from "@tezos-x/octez.js-local-forging";
-import { assertChain, injectSigned, checkedLimit, assertNoPending } from "./operations.js";
+import { assertChain, injectSigned, checkedLimit, assertNoPending, signForged } from "./operations.js";
 
 import bs58check from "bs58check";
 
@@ -530,17 +529,17 @@ export async function octezConnectExecute(rpcUrl, signerSpec, preparedJson, expe
     for (const field of ["fee", "gas_limit", "storage_limit", "counter"]) checkedLimit(op[field]);
   }
   const forged = await localForger.forge({ branch, contents });
+  // A key of a stateful account's keyring (a tza account, or an upgraded account signing with
+  // another key) signs as the account, by name (protocol Vienna's For_auth form); the batch was
+  // prepared with that key's public key, so its price allows for the named signature.
   const signer = await signerFor(signerSpec);
-  // These operations were priced for a plain signature: a key of a stateful account's keyring
-  // (a named-key signature) is not offered here yet.
-  if (signer instanceof StatefulAccountSigner) throw new Error("Only Send and keyring changes can be signed with another key of a stateful account's keyring yet");
   const source = await signer.publicKeyHash();
   if (contents.some(c => c.source !== source)) throw new Error("The prepared source is not the signing account");
   if (contents[0].kind === "reveal" && contents[0].public_key !== await signer.publicKey()) throw new Error("The prepared reveal is not the signing key");
   const chainID = await assertNoPending(rpcUrl, source);
-  const { prefixSig, sbytes } = await signer.sign(forged, new Uint8Array([3]));
+  const { signature, sbytes } = await signForged(rpcUrl, signer, forged, contents);
   const rpc = new RpcClient(rpcUrl);
-  const replies = await rpc.preapplyOperations([{ branch, contents, protocol, signature: prefixSig }]);
+  const replies = await rpc.preapplyOperations([{ branch, contents, protocol, signature }]);
   const results = replies.flatMap(r => r.contents ?? []);
   if (results.length !== contents.length || results.some(c => c.metadata?.operation_result?.status !== "applied")) throw new Error("The prepared batch was not applied; prepare it again before approving");
   return injectSigned(rpc, sbytes, { rpcURL: rpcUrl, source, contents, chainID, branch });

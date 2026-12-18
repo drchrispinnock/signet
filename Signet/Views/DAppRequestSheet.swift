@@ -32,8 +32,8 @@ struct DAppRequestSheet: View {
         .frame(width: 520)
         .onAppear {
             dapps.clearMessages()
-            chosenWallet = model.selectedWallet.flatMap { $0.publicKey != nil && $0.keyKind.canSign ? $0 : nil }
-                ?? model.wallets.first { $0.publicKey != nil && $0.keyKind.canSign }
+            chosenWallet = model.selectedWallet.flatMap { model.dAppAccountKey(for: $0) != nil && $0.keyKind.canSign ? $0 : nil }
+                ?? model.wallets.first { model.dAppAccountKey(for: $0) != nil && $0.keyKind.canSign }
         }
         .task(id: request.id) {
             guard case .operation(_, _, _, _, _, let json) = request else { return }
@@ -83,7 +83,7 @@ struct DAppRequestSheet: View {
         case .permission(_, _, let networkType, let rpcURL, let scopes):
             Form {
                 Picker("Share account", selection: $chosenWallet) {
-                    ForEach(model.wallets.filter { $0.publicKey != nil && $0.keyKind.canSign }) { wallet in
+                    ForEach(model.wallets.filter { model.dAppAccountKey(for: $0) != nil && $0.keyKind.canSign }) { wallet in
                         Text("\(wallet.alias)  \(wallet.address.shortened())").tag(Optional(wallet))
                     }
                 }

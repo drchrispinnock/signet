@@ -142,4 +142,54 @@ struct ViennanetConsensusKeyTests {
         #expect(baker.pendingCompanionKeys.contains(Address(companion.address)) || baker.companionKey == Address(companion.address), Comment(rawValue: "\(baker)"))
         print("Viennanet: registered \(reg), consensus key \(c), companion key \(k)")
     }
+
+    /// A fresh tz1 baker sets a tz7 (BLS48-581) consensus key and a tz7 companion key, as Vienna
+    /// allows (`tz7_consensus_key_enable`), each with the proof made where the key lives (here the
+    /// bridge, standing in for octez-client): the raw path forges the B8pk key and its B8sig
+    /// proof, and the node checks the proof, refusing one made for another baker.
+    @Test(.tags(.network), .liveNetwork, .timeLimit(.minutes(6)))
+    func setsTz7ConsensusAndCompanionKeys() async throws {
+        let chain = TaquitoChainService(network: .viennanet)
+        let material = try await KeyGenerator().generate(scheme: .tz1)
+        let wallet = Wallet(alias: "vienna-tz7-baker", address: Address(material.address), scheme: .tz1, publicKey: material.publicKey, keyKind: .unencrypted)
+        let signer = SigningKey.secret(material.secretKey, passphrase: nil, address: wallet.address)
+        _ = try await FaucetService(network: .viennanet)!.requestTez(to: wallet.address, amount: 50)
+        var funded = false
+        for _ in 0..<30 { try await Task.sleep(for: .seconds(4)); if let b = try? await chain.tezBalance(for: wallet.address), b.spendable >= 50 { funded = true; break } }
+        try #require(funded)
+        let reg = try await chain.performStaking(.registerAsBaker, from: wallet, signer: signer, limits: try #require(try await chain.estimateStaking(.registerAsBaker, from: wallet).limits)).hash
+        _ = try await chain.waitForConfirmation(of: reg)
+
+        func tz7Key() async throws -> (publicKey: String, address: Address, signer: SigningKey) {
+            let r = try await TaquitoBridge.shared.call("generateKeyPair", ["tz7"])
+            let pk = try #require(r["publicKey"]?.stringValue), address = Address(try #require(r["address"]?.stringValue))
+            #expect(pk.hasPrefix("B8pk") && address.value.hasPrefix("tz7"))
+            return (pk, address, .secret(try #require(r["secretKey"]?.stringValue), passphrase: nil, address: address))
+        }
+
+        let consensus = try await tz7Key()
+        let othersProof = try await chain.consensusKeyProof(signer: consensus.signer, delegate: Address("tz1KqTpEZ7Yob7QbPE4Hy4Wo8fHG8LhKxZSx"))
+        #expect(othersProof.hasPrefix("B8sig"))
+        // Signet cannot verify it: the form passes, the node refuses it.
+        #expect(try await chain.verifyConsensusKeyProof(othersProof, publicKey: consensus.publicKey, delegate: wallet.address) == .unchecked)
+        await #expect(throws: ChainError.consensusKeyProofIncorrect) {
+            _ = try await chain.estimateStaking(.updateConsensusKey(publicKey: consensus.publicKey, proof: othersProof), from: wallet)
+        }
+        let proof = try await chain.consensusKeyProof(signer: consensus.signer, delegate: wallet.address)
+        let setConsensus = StakingOperation.updateConsensusKey(publicKey: consensus.publicKey, proof: proof)
+        let c = try await chain.performStaking(setConsensus, from: wallet, signer: signer, limits: try #require(try await chain.estimateStaking(setConsensus, from: wallet).limits)).hash
+        _ = try await chain.waitForConfirmation(of: c)
+
+        let companion = try await tz7Key()
+        let companionProof = try await chain.consensusKeyProof(signer: companion.signer, delegate: wallet.address)
+        let setCompanion = StakingOperation.updateCompanionKey(publicKey: companion.publicKey, proof: companionProof)
+        let k = try await chain.performStaking(setCompanion, from: wallet, signer: signer, limits: try #require(try await chain.estimateStaking(setCompanion, from: wallet).limits)).hash
+        _ = try await chain.waitForConfirmation(of: k)
+
+        try await Task.sleep(for: .seconds(4))
+        let baker = try #require(try await chain.delegateInfo(for: wallet.address).baker)
+        #expect(baker.pendingConsensusKeys.contains(consensus.address) || baker.consensusKey == consensus.address, Comment(rawValue: "\(baker)"))
+        #expect(baker.pendingCompanionKeys.contains(companion.address) || baker.companionKey == companion.address, Comment(rawValue: "\(baker)"))
+        print("Viennanet tz7: registered \(reg), consensus key \(c), companion key \(k)")
+    }
 }

@@ -884,8 +884,20 @@ final class WalletViewModel {
             // Only a Layer 2 the user turned on in Networks is served, on the node in use there.
             layer2: { [unowned self] in self.offeredNetworks.compactMap { self.resolved($0).layer2 } },
             wallets: { [unowned self] in self.wallets },
-            signer: { [unowned self] wallet, passphrase in try self.plainSigningKey(for: wallet, passphrase: passphrase) }
+            signer: { [unowned self] wallet, passphrase in try self.plainSigningKey(for: wallet, passphrase: passphrase) },
+            // Operations sign as Send does: a stateful account by name on layer 1.
+            operationSigner: { [unowned self] wallet, passphrase, network in
+                try self.signingKey(for: wallet, passphrase: passphrase, layer: network.layerNumber)
+            },
+            accountKey: { [unowned self] wallet, network in self.dAppAccountKey(for: wallet, layer: network?.layerNumber ?? 1) }
         )
+    }
+
+    /// The public key that signs `wallet`'s dApp operations on a layer: on layer 1 the keyring key
+    /// that signs for a stateful account (a tza account's `default` unless another was chosen),
+    /// else the account's own key. A tza account has none on layer 2, where keyrings are unknown.
+    func dAppAccountKey(for wallet: Wallet, layer: Int = 1) -> String? {
+        layer == 1 ? estimating(wallet).publicKey : wallet.publicKey
     }
 
     /// A directory change ends the dApp session: the old client is stopped (its waiting requests

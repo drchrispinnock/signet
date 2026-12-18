@@ -14,7 +14,7 @@
 
 import { bls12_381 } from "@noble/curves/bls12-381";
 import { RpcClient } from "@tezos-x/octez.js-rpc";
-import { b58DecodeAndCheckPrefix, b58Encode, PrefixV2, POP_DST, verifySignature } from "@tezos-x/octez.js-utils";
+import { b58DecodeAndCheckPrefix, b58Encode, bls48PopProve, PrefixV2, POP_DST, verifySignature } from "@tezos-x/octez.js-utils";
 import { encodedPublicKey, encodedPublicKeyHash, signatureBytes } from "./rawforge.js";
 import { signerFor } from "./signers.js";
 
@@ -106,7 +106,8 @@ export async function consensusKeyProof(rpcUrl, signerSpec, delegate) {
 export async function proveConsensusKey(signer, chainId, delegate) {
   const publicKey = await signer.publicKey();
   const proof = await proveOver(signer, consensusKeyProofMessage(chainId, delegate, publicKey));
-  if (!checkConsensusKeyProof(chainId, delegate, publicKey, proof)) throw new Error("The consensus key proof did not verify.");
+  // A tz7 (BLS48-581) proof cannot be verified here (no pairing): the node checks it.
+  if (!publicKey.startsWith("B8pk") && !checkConsensusKeyProof(chainId, delegate, publicKey, proof)) throw new Error("The consensus key proof did not verify.");
   return { proof, publicKey, chainId };
 }
 
@@ -121,6 +122,10 @@ export async function proveOver(signer, message) {
     const sig = bls.sign(bls.hash(unhex(message), POP_DST), sk).toBytes();
     sk.fill(0);
     proof = b58Encode(sig, PrefixV2.BLS12_381Signature);
+  } else if (publicKey.startsWith("B8pk")) {
+    // tz7 (BLS48-581): the proof-of-possession signature over the message (`pop_prove ~msg`).
+    const [sk] = b58DecodeAndCheckPrefix(await signer.secretKey(), [PrefixV2.BLS48_581SecretKey]);
+    proof = b58Encode(bls48PopProve(sk, unhex(message)), PrefixV2.BLS48_581Signature);
   } else {
     proof = (await signer.sign(message)).prefixSig;
   }

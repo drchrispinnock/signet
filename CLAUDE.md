@@ -416,8 +416,13 @@ automatic download is off by default. The updater is not started under the test 
   limits are exact and a named ML-DSA signature costs more than an Ed25519 one. Sheets ask for
   the signing key's password (`walletThatSigns`; `PasswordField` names exactly the key it is
   given; `needsOwnPassphrase` for messages and layer 2). Keys held for a keyring are listed in
-  the account menu under "Keyring keys" (`keyringKeyHolders`) and tagged "Keyring key". dApps
-  and the raw path (consensus-key updates) refuse a stateful signer for now. **Make Default…**
+  the account menu under "Keyring keys" (`keyringKeyHolders`) and tagged "Keyring key". dApp
+  operations sign as Send does (`DAppConnectionManager`'s `operationSigner`, priced with
+  `dAppAccountKey`, the signing key's public key; the bridge's `octezConnectExecute` signs
+  through `signForged`); a tza account is announced to Octez Connect as `walletType`
+  `stateful_account` (trilitech/octez.connect#108) with that key and without the `sign` scope,
+  tz accounts as `implicit`; not yet tried against a live dApp. The raw path (consensus-key
+  updates) refuses a stateful signer for now. **Make Default…**
   (per key in the sheet) replaces the keyring with `%set_keys` (`prepareSetDefault`,
   `Keyring.withDefault`): the chosen key becomes `default`, the old default stays under a name
   ("previous" suggested) or goes, the rest (the rescue key always) stay. Vienna requires

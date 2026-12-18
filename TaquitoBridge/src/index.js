@@ -48,7 +48,7 @@ export async function getHead(rpcUrl) {
 // generated here with the same @noble/curves code Taquito signs with.
 
 import { InMemorySigner } from "@tezos-x/octez.js-signer";
-import { b58Encode, getPkhfromPk, PrefixV2, verifySignature as taquitoVerifySignature } from "@tezos-x/octez.js-utils";
+import { b58Encode, bls48KeyGen, getPkhfromPk, PrefixV2, verifySignature as taquitoVerifySignature } from "@tezos-x/octez.js-utils";
 import { secp256k1 } from "@noble/curves/secp256k1";
 import { bls12_381 } from "@noble/curves/bls12-381";
 import { ml_dsa44 } from "@noble/post-quantum/ml-dsa.js";
@@ -83,6 +83,14 @@ export async function generateKeyPair(scheme) {
       payload.set(sk, 0);
       payload.set(pk, sk.length);
       secretKey = b58Encode(payload, PrefixV2.MLDSA44SecretKey);
+      break;
+    }
+    case "tz7": {
+      // A BLS48-581 key (protocol Vienna's tz7), for the live tests of tz7 consensus keys only:
+      // Signet does not offer tz7 accounts. KeyGen from 32 random bytes, as Octez's.
+      const sk = bls48KeyGen(crypto.getRandomValues(new Uint8Array(32)));
+      secretKey = b58Encode(sk, PrefixV2.BLS48_581SecretKey);
+      sk.fill(0);
       break;
     }
     case "slhdsa": {

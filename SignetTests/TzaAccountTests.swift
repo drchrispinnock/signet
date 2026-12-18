@@ -160,6 +160,28 @@ struct TzaAccountTests {
         #expect(model.wallets.contains { $0.id == rescueKey.id }, "its own network")
     }
 
+    /// Octez Connect (trilitech/octez.connect#108): a tza account is announced as a
+    /// `stateful_account` with the key that signs for it, its `default`; tz accounts stay
+    /// `implicit`. Layer 2 knows nothing of keyrings, so a tza account has no key there.
+    @Test func announcesTzaAccountsToDAppsAsStateful() async throws {
+        let (model, _, _) = try await model()
+        let account = try await model.makeTzaAccount(alias: "Dapp", defaultScheme: .tz1, passphrase: nil, rescuePassphrase: nil)
+        let defaultKey = try #require(model.wallets.first { $0.alias == "Dapp (default)" })
+        model.select(account)
+        await model.refresh()
+        _ = try await model.createTza(try await model.prepareInitTza(account), passphrase: nil)
+        #expect(DAppConnectionManager.walletType(of: account) == "stateful_account")
+        #expect(DAppConnectionManager.walletType(of: defaultKey) == "implicit")
+        #expect(model.dAppAccountKey(for: account) == defaultKey.publicKey)
+        #expect(model.dAppAccountKey(for: account, layer: 2) == nil)
+        #expect(model.dAppAccountKey(for: defaultKey) == defaultKey.publicKey)
+        // Operations sign by name with that key.
+        guard case .stateful(_, let signsFor, let keyName) = try #require(try model.signingKey(for: account, passphrase: nil)) else {
+            Issue.record("a tza account signs by name"); return
+        }
+        #expect(signsFor == account.address && keyName == "default")
+    }
+
     @Test func refusesTakenNamesAndShortPasswords() async throws {
         let (model, _, _) = try await model()
         await #expect(throws: WalletViewModel.WalletError.aliasExists("Funder")) {

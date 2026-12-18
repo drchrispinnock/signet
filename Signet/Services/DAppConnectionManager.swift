@@ -75,6 +75,13 @@ final class DAppConnectionManager {
     private let walletsProvider: @MainActor () -> [Wallet]
     private let permissionLoader: (@MainActor () async throws -> [DAppPermission])?
     private let signerProvider: @MainActor (Wallet, String?) throws -> SigningKey?
+    /// What signs `wallet`'s operations on a network: on layer 1 a stateful account signs by name
+    /// with the key chosen for it (a tza account always does). Defaults to `signerProvider`.
+    private let operationSignerProvider: (@MainActor (Wallet, String?, Network) throws -> SigningKey?)?
+    /// The public key that signs for `wallet` on a network (its own, or for a stateful account
+    /// the keyring key that signs): what the permission response announces and what a batch is
+    /// priced with. Defaults to the wallet's own key.
+    private let accountKeyProvider: @MainActor (Wallet, Network?) -> String?
     private let confirmation: Confirmation?
     private let layer2Provider: @MainActor () -> [Network]
     /// Running watchers by operation hash, so one operation is never watched twice.
@@ -95,7 +102,9 @@ final class DAppConnectionManager {
          confirmation: Confirmation? = nil,
          layer2: @escaping @MainActor () -> [Network] = { [] },
          wallets: @escaping @MainActor () -> [Wallet],
-         signer: @escaping @MainActor (Wallet, String?) throws -> SigningKey?) {
+         signer: @escaping @MainActor (Wallet, String?) throws -> SigningKey?,
+         operationSigner: (@MainActor (Wallet, String?, Network) throws -> SigningKey?)? = nil,
+         accountKey: @escaping @MainActor (Wallet, Network?) -> String? = { wallet, _ in wallet.publicKey }) {
         self.bridge = bridge
         self.storage = storage
         self.diagnostics = diagnostics
@@ -104,6 +113,8 @@ final class DAppConnectionManager {
         self.layer2Provider = layer2
         self.walletsProvider = wallets
         self.signerProvider = signer
+        self.operationSignerProvider = operationSigner
+        self.accountKeyProvider = accountKey
     }
 
     // MARK: Lifecycle
@@ -348,7 +359,7 @@ final class DAppConnectionManager {
             finish(request)
             return
         }
-        guard let publicKey = wallet.publicKey else {
+        guard let publicKey = accountKeyProvider(wallet, self.network(forType: networkType, rpcURL: rpcURL)) else {
             lastError = "“\(wallet.alias)” has no public key, so it cannot be shared with a dApp."
             await respondError(id: id, errorType: "NOT_GRANTED_ERROR")
             finish(request)
@@ -356,15 +367,23 @@ final class DAppConnectionManager {
         }
         var network: [String: Any] = ["type": networkType]
         if let rpcURL { network["rpcUrl"] = rpcURL.absoluteString }
-        let granted = scopes.filter { ["sign", "operation_request"].contains($0) }
+        // A tza account signs no messages: it is offered operations only.
+        let granted = scopes.filter { ["sign", "operation_request"].contains($0) && ($0 != "sign" || wallet.keyKind.signsMessages) }
         let response: [String: Any] = [
             "type": "permission_response", "id": id,
             "network": network, "scopes": granted,
             "publicKey": publicKey, "address": wallet.address.value,
-            "walletType": "implicit",
+            "walletType": Self.walletType(of: wallet),
         ]
         await deliver(request, response, summary: "Connected “\(request.app.name)” to \(wallet.alias)")
         await reloadPermissions()
+    }
+
+    /// Octez Connect's wallet type of an account: a tza account is a `stateful_account`
+    /// (trilitech/octez.connect#108; dApps on the new Octez Connect refuse one announced as
+    /// implicit), every tz account `implicit`.
+    static func walletType(of wallet: Wallet) -> String {
+        wallet.address.isTza ? "stateful_account" : "implicit"
     }
 
     /// Which of our networks a request names, as things stand now: the Layer 2 networks are
@@ -390,8 +409,8 @@ final class DAppConnectionManager {
         guard case .operation(let id, _, let networkType, let rpcURL, let source, let operationsJSON) = request else { throw ConnectError.refusedPayload("not an operation request") }
         _ = try await grant(for: request)
         guard let wallet = wallet(for: source) else { throw ConnectError.notOurWallet(source) }
-        guard let publicKey = wallet.publicKey else { throw ConnectError.noUsableKey(wallet.alias) }
         let network = try requireNetwork(networkType, rpcURL)
+        guard let publicKey = accountKeyProvider(wallet, network) else { throw ConnectError.noUsableKey(wallet.alias) }
         let r = try await bridge.call("octezConnectPrepare", [network.rpcURL.absoluteString, source.value, publicKey, operationsJSON, network.expectedChainID ?? NSNull()], timeout: 120)
         guard let prepared = r["prepared"]?.stringValue, let list = r["operations"]?.arrayValue else {
             throw TaquitoBridge.BridgeError.javaScript("unexpected prepare payload: \(String(describing: r))")
@@ -416,8 +435,8 @@ final class DAppConnectionManager {
         do {
             guard prepared.requestID == id else { throw ConnectError.refusedPayload("The prepared batch is not for this request.") }
             _ = try await grant(for: request)
-            let (wallet, signer) = try signer(for: source, passphrase: passphrase)
             let network = try requireNetwork(networkType, rpcURL)
+            let (wallet, signer) = try signer(for: source, passphrase: passphrase, on: network)
             try await settlePrevious(from: source, on: network)
             let result = try await bridge.sign("octezConnectExecute", [network.rpcURL.absoluteString, signer.bridgeSpec, prepared.preparedJSON, network.expectedChainID ?? NSNull()])
             guard let hash = result["hash"]?.stringValue, !hash.isEmpty else { throw TaquitoBridge.BridgeError.javaScript("no operation hash") }
@@ -535,9 +554,10 @@ final class DAppConnectionManager {
     // MARK: Helpers
 
     /// The wallet for `source` and what signs for it.
-    private func signer(for source: Address, passphrase: String?) throws -> (Wallet, SigningKey) {
+    private func signer(for source: Address, passphrase: String?, on network: Network? = nil) throws -> (Wallet, SigningKey) {
         guard let wallet = walletsProvider().first(where: { $0.address == source }) else { throw ConnectError.notOurWallet(source) }
-        guard wallet.keyKind.canSign, let signer = try signerProvider(wallet, passphrase) else { throw ConnectError.noUsableKey(wallet.alias) }
+        let key = try network.flatMap { network in try operationSignerProvider.map { try $0(wallet, passphrase, network) } } ?? signerProvider(wallet, passphrase)
+        guard wallet.keyKind.canSign, let signer = key else { throw ConnectError.noUsableKey(wallet.alias) }
         return (wallet, signer)
     }
 
