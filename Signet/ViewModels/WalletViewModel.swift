@@ -276,7 +276,7 @@ final class WalletViewModel {
     var isPresentingUpgrade = false
     /// The Keys sheet of a stateful account (`KeyringSheet`).
     var isPresentingKeyring = false
-    var isPresentingCreateTza = false
+    var isPresentingTzaSetup = false
     /// Bumped when Settings changes `TzaVisibility`, so the account list is drawn again.
     var tzaVisibilityRevision = 0
     /// The keyrings of stateful accounts as last read (`AccountUpgradeState`), by network, node

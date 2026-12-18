@@ -1,15 +1,15 @@
 import Foundation
 
 /// Creating a tza account (protocol Vienna; `TzaAccount`). In order:
-/// 1. `makeTzaAccount`: its `default` key (ML-DSA-44 unless another scheme is chosen) and its
+/// 1. `makeTzaAccount` (Create account's "Stateful account"): its `default` key (ML-DSA-44) and its
 ///    SLH-DSA rescue key are made and written to the wallet directory as `<alias> (default)` and
 ///    `<alias> (Rescue)`, each encrypted with its own password when one is given; a random salt
 ///    is drawn, the address computed, the record kept (`AppState.tzaAccounts`) and the account
 ///    written to `contracts`, all before a single tez moves, so whatever happens next the
 ///    account and its keys are in the wallet;
-/// 2. `estimateTzaFunding` / `fundTza`: a plain transfer from one of the wallet's accounts, since
-///    the account pays for its own creation;
-/// 3. `prepareInitTza`: each key proves possession for the tza address (proofs are kept, so a
+/// 2. the user sends it tez (the dashboard shows "Not funded yet" with its address), since the
+///    account pays for its own creation;
+/// 3. "Set up account…" on the dashboard (`TzaSetupSheet`), `prepareInitTza`: each key proves possession for the tza address (proofs are kept, so a
 ///    retry opens no key again), then the `init_account` is estimated, signed by `default`;
 /// 4. `createTza`: sent with exactly those limits (S14), bound to the context it was estimated
 ///    in (S31), then the keyring is read so the account signs through it from then on.
@@ -34,16 +34,27 @@ extension WalletViewModel {
         return knownKeyring(for: wallet) == nil
     }
 
-    /// Whether "Create tza account…" is offered: the network in use has stateful accounts (as
-    /// found when the wallet's accounts were last checked).
-    var canCreateTzaAccount: Bool { statefulNetworks.contains(statefulNetworkKey) }
-
     var statefulNetworkKey: String { "\(network.name)|\(network.rpcURL.absoluteString)" }
 
-    /// The wallet's accounts that can fund a new tza account: any that signs here, the tza
-    /// accounts already created included.
-    var tzaFunders: [Wallet] {
-        wallets.filter { $0.keyKind.canSign && !$0.address.isContract && !isTzaPending($0) && !keyringKeyHolders.contains($0.id) && !isRescueKey($0) }
+    /// Whether the node's protocol has stateful accounts, so Create account can offer a tza
+    /// account: known from the last check of the wallet's accounts, else asked now.
+    func networkHasStatefulAccounts() async -> Bool {
+        let key = statefulNetworkKey
+        if statefulNetworks.contains(key) { return true }
+        guard let state = try? await currentChain.accountUpgradeState(for: Address("tz1burnburnburnburnburnburnburjAYjjX")), state.isAvailable else { return false }
+        if statefulNetworkKey == key { statefulNetworks.insert(key) }
+        return true
+    }
+
+    /// The selected account is a tza account that holds tez but is not created on chain yet:
+    /// the dashboard offers to set it up.
+    var selectedTzaNeedsSetup: Bool { isTzaPending(selectedWallet) && !accountNotOnChain }
+
+    /// Create account's stateful account: an ML-DSA-44 `default` key and a rescue key, one
+    /// password for both, the address and record kept; then it is selected, waiting for tez.
+    func createTzaAccount(alias: String, passphrase: String?) async throws {
+        let wallet = try await makeTzaAccount(alias: alias, defaultScheme: .tz5, passphrase: passphrase, rescuePassphrase: passphrase)
+        select(wallet)
     }
 
     // MARK: 1. Keys, address and record
@@ -82,37 +93,7 @@ extension WalletViewModel {
         return wallet
     }
 
-    // MARK: 2. Funding
-
-    /// Estimates sending `amount` from `funder` to the tza account `account`.
-    func estimateTzaFunding(_ account: Wallet, from funder: Wallet, amount: Decimal) async throws -> BridgeEstimate {
-        guard tzaRecord(for: account) != nil else { throw TzaError.unknown(account.address.value) }
-        guard amount > 0, Mutez.isValid(Mutez.fromTez(amount)) else { throw SendViewModel.SendError.invalidAmount }
-        let context = operationContext(for: funder)
-        let estimate = try await currentChain.estimateTransfer(from: estimating(funder), to: account.address, amount: amount)
-        guard operationContext(for: funder) == context else { throw WalletError.contextChanged }
-        return BridgeEstimate(estimate: estimate, context: context, amount: amount)
-    }
-
-    /// Sends the approved funding and waits for its block.
-    func fundTza(_ account: Wallet, approved: BridgeEstimate, passphrase: String?) async throws -> (hash: String, level: Int) {
-        let funder = approved.context.wallet
-        guard operationContext(for: funder) == approved.context else { throw WalletError.contextChanged }
-        guard let limits = approved.estimate.limits else { throw WalletError.notEstimated }
-        guard let signer = try signingKey(for: funder, passphrase: passphrase) else { throw KeyringError.cannotSign }
-        let chain = currentChain
-        let sent = try await chain.sendTransfer(from: funder, signer: signer, to: account.address, amount: approved.amount, limits: limits)
-        let level: Int
-        do {
-            level = try await chain.waitForConfirmation(of: sent.hash)
-        } catch where !sent.injected {
-            throw WalletError.outcomeUnknown(sent.hash)
-        }
-        await refreshAfterOperation()
-        return (sent.hash, level)
-    }
-
-    // MARK: 3. Proofs and estimate
+    // MARK: 2. Proofs and estimate
 
     struct TzaInitEstimate: Sendable {
         let estimate: TokenTransferEstimate
@@ -179,7 +160,7 @@ extension WalletViewModel {
         return TzaInitEstimate(estimate: estimate, account: record, keys: keys, signer: signer, context: context)
     }
 
-    // MARK: 4. Creation
+    // MARK: 3. Creation
 
     /// Creates the account with the approved limits, signed by `default` (`passphrase` opens it
     /// when encrypted), waits for its block and reads its keyring.

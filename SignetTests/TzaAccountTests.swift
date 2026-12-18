@@ -31,9 +31,12 @@ struct TzaAccountTests {
         #expect(KeyKind.keyring.canSign && !KeyKind.keyring.signsMessages)
     }
 
-    @Test func makesFundsAndCreatesATzaAccount() async throws {
-        let (model, funder, store) = try await model()
-        let account = try await model.makeTzaAccount(alias: "Vault", defaultScheme: .tz5, passphrase: nil, rescuePassphrase: "correct horse")
+    @Test func createsATzaAccountAndSetsItUp() async throws {
+        let (model, _, store) = try await model()
+        #expect(await model.networkHasStatefulAccounts())
+        // Create account's "Stateful account": one password for both keys; the account is selected.
+        try await model.createTzaAccount(alias: "Vault", passphrase: "correct horse")
+        let account = try #require(model.selectedWallet)
 
         // Everything is in the wallet before a tez moves.
         #expect(account.address.isTza && account.keyKind == .keyring)
@@ -43,33 +46,29 @@ struct TzaAccountTests {
         #expect(record.keys.map(\.name) == ["default", "rescue_key"])
         let defaultKey = try #require(model.wallets.first { $0.alias == "Vault (default)" })
         let rescueKey = try #require(model.wallets.first { $0.alias == "Vault (Rescue)" })
-        #expect(defaultKey.scheme == .tz5 && defaultKey.keyKind == .unencrypted && defaultKey.publicKey == record.keys[0].publicKey)
+        #expect(defaultKey.scheme == .tz5 && defaultKey.keyKind == .encrypted && defaultKey.publicKey == record.keys[0].publicKey)
         #expect(rescueKey.isSLHDSAKey && rescueKey.keyKind == .encrypted && rescueKey.publicKey == record.keys[1].publicKey)
         #expect(model.isTzaPending(account))
-        #expect(!model.tzaFunders.contains { $0.id == account.id }, "a pending tza account funds nothing")
-        #expect(model.tzaFunders.contains { $0.id == funder.id })
+        // The mock chain says it holds tez: the dashboard offers to set it up.
+        await model.refresh()
+        #expect(model.selectedTzaNeedsSetup)
 
-        // Funding: a plain transfer from one of the wallet's accounts.
-        let funding = try await model.estimateTzaFunding(account, from: funder, amount: 2)
-        #expect(funding.amount == 2 && funding.context.wallet.id == funder.id)
-        _ = try await model.fundTza(account, approved: funding, passphrase: nil)
-
-        // The encrypted rescue key must prove possession: its password is asked for.
-        await #expect(throws: WalletViewModel.KeyringAttemptError.passwordsNeeded([rescueKey])) {
+        // Both keys are encrypted and must prove possession: their password is asked for.
+        await #expect(throws: WalletViewModel.KeyringAttemptError.passwordsNeeded([defaultKey, rescueKey])) {
             try await model.prepareInitTza(account)
         }
-        let prepared = try await model.prepareInitTza(account, passwords: [rescueKey.id: "correct horse"])
+        let prepared = try await model.prepareInitTza(account, passwords: [defaultKey.id: "correct horse", rescueKey.id: "correct horse"])
         #expect(prepared.signer.id == defaultKey.id)
         #expect(prepared.keys.map(\.name) == ["default", "rescue_key"] && prepared.keys.allSatisfy { !$0.proof.isEmpty })
         #expect(prepared.estimate.burn > 0)
         // The proofs are kept: a second attempt opens no key.
         _ = try await model.prepareInitTza(account)
 
-        _ = try await model.createTza(prepared, passphrase: nil)
+        _ = try await model.createTza(prepared, passphrase: "correct horse")
         #expect(!model.isTzaPending(account))
+        #expect(!model.selectedTzaNeedsSetup)
         #expect(model.knownKeyring(for: account)?.map(\.name) == ["default", "rescue_key"])
         #expect(model.keyringKeyHolders.contains(defaultKey.id), "its keys are listed under the account")
-        model.select(account)
         #expect(model.selectedAccountIsStateful && model.canManageSelectedKeyring)
         #expect(model.isRescueKey(rescueKey))
 

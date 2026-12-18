@@ -45,7 +45,6 @@ struct WalletIdentityView: View {
                     if wallet.isSessionOnly { sessionTag }
                     if model.isRescueKey(wallet) { rescueKeyTag }
                     if model.selectedAccountIsStateful { statefulTag }
-                    if model.isTzaPending(wallet) { tzaPendingTag }
                     if let held = model.keyringAccount(holding: wallet) { keyringKeyTag(held) }
                 }
                 .fixedSize()
@@ -113,20 +112,6 @@ struct WalletIdentityView: View {
             .padding(.vertical, 2)
             .background(Capsule().fill(.quaternary))
             .foregroundStyle(.secondary)
-    }
-
-    /// A tza account Signet made whose creation is not on chain yet: opens the sheet to finish it.
-    private var tzaPendingTag: some View {
-        Button { model.isPresentingCreateTza = true } label: {
-            Label("Not created yet", systemImage: "hourglass")
-                .font(.caption2.weight(.semibold))
-                .padding(.horizontal, 6)
-                .padding(.vertical, 2)
-                .background(Capsule().fill(Color.orange.opacity(0.2)))
-                .foregroundStyle(.orange)
-        }
-        .buttonStyle(.plain)
-        .help("This tza account's keys and address are in the wallet, but the account has not been created on the chain yet. Click to finish creating it.")
     }
 
     private var statefulTag: some View {
@@ -358,11 +343,6 @@ struct OperationsMenuItems: View {
             if model.canManageSelectedKeyring {
                 Button("Keys…") { model.isPresentingKeyring = true }
             }
-            if model.isTzaPending(model.selectedWallet) {
-                Button("Finish creating tza account…") { model.isPresentingCreateTza = true }
-            } else if model.canCreateTzaAccount {
-                Button("Create tza account…") { model.isPresentingCreateTza = true }
-            }
             Divider()
             Button("Add address…") { model.isPresentingAddAddress = true }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
@@ -392,8 +372,11 @@ struct OperationsMenuItems: View {
             Button("Sign multisig transaction…") { model.isPresentingSignMultisig = true }
             Button("Submit multisig transaction…") { model.isPresentingSubmitMultisig = true }
             Divider()
-            Button("Baking…") { model.isPresentingBaking = true }
-                .disabled(model.selectedWallet == nil)
+            // A tza account cannot be a delegate: the protocol names bakers by key hash.
+            if model.selectedWallet?.address.isTza != true {
+                Button("Baking…") { model.isPresentingBaking = true }
+                    .disabled(model.selectedWallet == nil)
+            }
             if model.canGovern {
                 Button("Governance…") { model.isPresentingGovernance = true }
             }

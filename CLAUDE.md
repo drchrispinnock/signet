@@ -436,20 +436,21 @@ automatic download is off by default. The updater is not started under the test 
   is the hash of the native keyring's code hash, the keyring (names and keys, no proofs) and a
   salt of up to 32 bytes, so it is known before it exists. It lives in `contracts`, as
   octez-client's `init tza account` keeps it, and loads as `KeyKind.keyring` (signs, but no
-  messages): every operation goes through `keyringSigner` by name. "Create tza account…" (both
-  menus after Keys…, shown by `canCreateTzaAccount`, i.e. `statefulNetworks` has the network)
-  opens `CreateTzaAccountSheet` (`WalletViewModel+Tza.swift`): `makeTzaAccount` stores
-  `<alias> (default)` (ML-DSA-44 first, `TzaAccount.defaultKeySchemes`) and `<alias> (Rescue)`
-  (SLH-DSA), each with its own optional password, draws a salt, has the bridge compute the
-  address (`tzaAddress`), keeps the record (`AppState.tzaAccounts`: alias, network, chain id,
-  salt, keys) and writes `contracts`, all before any tez move; `estimateTzaFunding` /
-  `fundTza` send tez from one of our accounts (`tzaFunders`), since the account pays for its
-  own creation; `prepareInitTza` has each key prove possession for the tza address (kept in
-  `keyringProofs`; an encrypted key without its password is `passwordsNeeded`) and estimates
-  the `init_account`; `createTza` sends it signed by `default` (the bridge's `src/tza.js`,
-  `estimateInitTza` / `sendInitTza`, a signing call, approved limits) and reads the keyring.
-  A record whose keyring has not been read is pending: the header tags it "Not created yet"
-  and the menu offers "Finish creating tza account…", which picks up at funding. Balances come
+  messages): every operation goes through `keyringSigner` by name. Create account offers a
+  "Kind" (Account / Stateful account (tza, post-quantum)) when the node has stateful accounts
+  (`networkHasStatefulAccounts`, `statefulNetworks`); `createTzaAccount` (`WalletViewModel+Tza.
+  swift`, `makeTzaAccount`) stores `<alias> (default)` (ML-DSA-44) and `<alias> (Rescue)`
+  (SLH-DSA), one password for both, draws a salt, has the bridge compute the address
+  (`tzaAddress`), keeps the record (`AppState.tzaAccounts`: alias, network, chain id, salt,
+  keys) and writes `contracts`, all before any tez move, and selects it. Unfunded, the
+  dashboard says "Not funded yet" with Receive and Copy address (the account pays for its own
+  creation); funded but not created (`selectedTzaNeedsSetup`: a record whose keyring has not
+  been read), `TzaSetupNotice` offers "Set up account…" (`TzaSetupSheet`): `prepareInitTza`
+  has each key prove possession for the tza address (kept in `keyringProofs`; an encrypted key
+  without its password is `passwordsNeeded`, and the sheet asks for the one password) and
+  estimates the `init_account`; `createTza` sends it signed by `default` (the bridge's
+  `src/tza.js`, `estimateInitTza` / `sendInitTza`, a signing call, approved limits) and reads
+  the keyring. Baking is not offered for a tza account (bakers are key hashes). Balances come
   from the node directly (`staked_balance` answers `null`). "Show tza accounts only on their
   own network" (`TzaVisibility`, UserDefaults `tzaOnOwnNetworkOnly`, on by default,
   Experimental Features) leaves a recorded tza account out of `wallets` on other networks.

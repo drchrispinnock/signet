@@ -53,10 +53,10 @@
 		28011E6E2D2AB44E824900D1 /* BakingSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A212889342C7C573BC835EB1 /* BakingSheet.swift */; };
 		2850CA4BE4DA5518E768360B /* 120 in Resources */ = {isa = PBXBuildFile; fileRef = F0055F362ADCC28269463E1E /* 120 */; };
 		297795808F6473E66D33DC6E /* KeyImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E5C8A611C21731B24C6BE2F /* KeyImporter.swift */; };
+		2A1FCB4F50FD3B899366C919 /* TzaSetupSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37A3B3F7C7684C4910A776AF /* TzaSetupSheet.swift */; };
 		2CDB61B2D4F95E3501C8B605 /* PassphraseCacheTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2455C033CF7D0514A4294C2E /* PassphraseCacheTests.swift */; };
 		2D5D776B43B99FBC7D9DC68E /* CreateMultisigSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = D88E3C67501524EFC2417151 /* CreateMultisigSheet.swift */; };
 		2DB09F85CE60E8B10D4554C1 /* GettingStartedTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DED1887E4B6FF251D1DBA07B /* GettingStartedTests.swift */; };
-		2FF61A92D4B1FE979E5B2349 /* CreateTzaAccountSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04CA374459D897A63434B9D1 /* CreateTzaAccountSheet.swift */; };
 		30B219AC144FC83867374797 /* BuySheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00D9FA8FA790B44780BF4BA /* BuySheet.swift */; };
 		3122243904997261C497F30E /* MoveAssetsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6235684DA80D41E648F46CE /* MoveAssetsTests.swift */; };
 		31F1DF6D5014FD3C0BB362B0 /* AddressTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAA4DCC1C0CAF33159BE4D59 /* AddressTests.swift */; };
@@ -274,7 +274,6 @@
 		0112E6B83F48D5B43089E13D /* TokenTransfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TokenTransfer.swift; sourceTree = "<group>"; };
 		01914B49C96EFC525318E249 /* WalletViewModel+MoveAssets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WalletViewModel+MoveAssets.swift"; sourceTree = "<group>"; };
 		046B82438F96A071EF2BC434 /* Appearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Appearance.swift; sourceTree = "<group>"; };
-		04CA374459D897A63434B9D1 /* CreateTzaAccountSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CreateTzaAccountSheet.swift; sourceTree = "<group>"; };
 		05930E7B824730A8A1C63579 /* FaucetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FaucetTests.swift; sourceTree = "<group>"; };
 		059BEFFF9819257E3E6DE356 /* Transfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Transfer.swift; sourceTree = "<group>"; };
 		0678EA4CF0B0ADB9DEBC3FB9 /* SessionKeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionKeys.swift; sourceTree = "<group>"; };
@@ -315,6 +314,7 @@
 		31DF1DB7E8B576A9A34CA12C /* AuditRepairTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuditRepairTests.swift; sourceTree = "<group>"; };
 		31E5FB64C56750FA8FF662CD /* Markua.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Markua.swift; sourceTree = "<group>"; };
 		33E75556EF308213F94BACBD /* UpgradeAccountTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpgradeAccountTests.swift; sourceTree = "<group>"; };
+		37A3B3F7C7684C4910A776AF /* TzaSetupSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TzaSetupSheet.swift; sourceTree = "<group>"; };
 		37D1A33134A80A7023ED60D8 /* ChainServiceTestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChainServiceTestSupport.swift; sourceTree = "<group>"; };
 		389A75014E3B2DEFD52F2274 /* Signet.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Signet.entitlements; sourceTree = "<group>"; };
 		38B8D224C2672CB37340334C /* TzaAccount.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TzaAccount.swift; sourceTree = "<group>"; };
@@ -558,7 +558,6 @@
 				BD1B6A6DC8AFF2F3D709B277 /* ConnectLedgerSheet.swift */,
 				E8E763930B8502438A8A7E54 /* ConnectRemoteSignerSheet.swift */,
 				D88E3C67501524EFC2417151 /* CreateMultisigSheet.swift */,
-				04CA374459D897A63434B9D1 /* CreateTzaAccountSheet.swift */,
 				F999353F1C6082368B01FE9C /* CreateWalletSheet.swift */,
 				9B7333B6F53BDA303AE19D83 /* DAppRequestSheet.swift */,
 				C1CD5AD5BAED4B41473FFFC4 /* DAppsSheet.swift */,
@@ -602,6 +601,7 @@
 				2AE14F055F056CF294DCFA48 /* TransferDomainSheet.swift */,
 				F2277C3A0121B9095EB1B35C /* TransferNFTSheet.swift */,
 				2BFC096350A1E5116FAF29AA /* TransferTokenSheet.swift */,
+				37A3B3F7C7684C4910A776AF /* TzaSetupSheet.swift */,
 				9AECB242F13564C4E0715C4D /* UnshieldSheet.swift */,
 				DB40C28EF20E28E3691C8F06 /* UpgradeAccountSheet.swift */,
 				8A4EF5B60E27CFC80A4A1A81 /* WalletConnectSheets.swift */,
@@ -1029,7 +1029,6 @@
 				F4970ED629FA44B5C14F4F16 /* ConnectLedgerSheet.swift in Sources */,
 				698D8720056DB0F7D085F2A8 /* ConnectRemoteSignerSheet.swift in Sources */,
 				2D5D776B43B99FBC7D9DC68E /* CreateMultisigSheet.swift in Sources */,
-				2FF61A92D4B1FE979E5B2349 /* CreateTzaAccountSheet.swift in Sources */,
 				883F4ADFF59858290E77FF20 /* CreateWalletSheet.swift in Sources */,
 				DC0AF9C711D8A8C05F021FB5 /* DAppConnectionManager.swift in Sources */,
 				7F077A5907D72A9379B6A1AD /* DAppPairingLink.swift in Sources */,
@@ -1139,6 +1138,7 @@
 				D3F37A23CC524419D22E090E /* TransferTokenSheet.swift in Sources */,
 				07EF5A22F9510DA8E3633808 /* TzKTService.swift in Sources */,
 				19F380187BCBB680FE8201A1 /* TzaAccount.swift in Sources */,
+				2A1FCB4F50FD3B899366C919 /* TzaSetupSheet.swift in Sources */,
 				576C9A708EF77DB6B5CC4353 /* UniformResource.swift in Sources */,
 				08CCFB1467F8E3B1DB2040BA /* UnshieldSheet.swift in Sources */,
 				887DB0322DE85C7FDA7634F3 /* UpdaterService.swift in Sources */,
