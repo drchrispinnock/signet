@@ -137,6 +137,13 @@ struct TzaAccountTests {
         MockChainService.unseenAccounts.insert(rescueKey.address)
         defer { MockChainService.unseenAccounts.remove(rescueKey.address) }
 
+        // On its own network an unused key is left out of the account menu (Keys… has it); one
+        // holding tez is an account of its own there too and stays.
+        await model.checkMemberKeys()
+        #expect(model.foldedKeyIDs.contains(rescueKey.id))
+        #expect(!model.foldedKeyIDs.contains(defaultKey.id))
+        #expect(model.wallets.contains { $0.id == rescueKey.id }, "still a wallet entry: it signs")
+
         model.switchNetwork(to: .shadownet)
         #expect(model.wallets.contains { $0.id == rescueKey.id }, "listed until the node has said")
         await model.checkMemberKeys()

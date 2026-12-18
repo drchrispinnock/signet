@@ -458,7 +458,10 @@ automatic download is off by default. The updater is not started under the test 
   network name, kept proofs by chain id; an account's own key is not a member of it) unless the
   node in use says the key is in use there (`checkMemberKeys`, on every refresh: a balance or a
   revealed key, cached in `memberKeyUse` per network and node; unasked or unanswered stays
-  listed). Upgraded tz1–tz4 accounts are always listed. Add address takes a tza address
+  listed). Upgraded tz1–tz4 accounts are always listed. On any network the account menu
+  leaves out keys of the wallet's stateful accounts (`foldedKeyIDs`) unless they are in use
+  there as accounts of their own or their account is gone; they stay wallet entries (they
+  sign), and Keys… has Export… for every key Signet holds (`softwareHolder`). Add address takes a tza address
   (`contracts`, as octez-client keeps it): the user's own account (`.keyring`) when Signet has
   its record or holds a key of the keyring the node reports (`ownsTzaAccount`), else watched
   (`AppState.watchedTza`, shown as `.none`); the sheet lists forgotten tza accounts (records

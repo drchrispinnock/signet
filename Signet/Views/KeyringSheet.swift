@@ -32,6 +32,7 @@ struct KeyringSheet: View {
     @State private var protectRescue = false
     @State private var rescuePassword = ""
     @State private var rescueConfirm = ""
+    /// The key being exported (Export… on its row).
     @State private var exportingRescue: Wallet?
 
     init(model: WalletViewModel) {
@@ -134,12 +135,12 @@ struct KeyringSheet: View {
                             .disabled(step != .list)
                             Button("Remove…") { Task { await prepareRemove(key.name) } }.disabled(step != .list)
                         }
+                        if let held = model.softwareHolder(of: key, for: wallet) {
+                            Button("Export…") { exportingRescue = held }
+                                .help("Show the key “\(held.alias)” and print its recovery sheet")
+                                .disabled(step != .list)
+                        }
                         if key.isRescueKey {
-                            if let held = model.rescueKeyHolder(of: wallet) {
-                                Button("Export…") { exportingRescue = held }
-                                    .help("Show the rescue key “\(held.alias)” and print its recovery sheet")
-                                    .disabled(step != .list)
-                            }
                             if model.keyringChangeSigner(of: wallet) != nil {
                                 Button("Replace…") {
                                     errorMessage = nil; protectRescue = model.network.isMainnet; rescuePassword = ""; rescueConfirm = ""

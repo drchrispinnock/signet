@@ -68,10 +68,13 @@ struct WalletIdentityView: View {
     /// The alias doubles as the wallet switcher.
     private var walletPicker: some View {
         Menu {
+            // Keys of the wallet's stateful accounts are reached through Keys…, not listed here.
+            let folded = model.foldedKeyIDs
+            let shown = model.wallets.filter { !folded.contains($0.id) || $0.id == wallet.id }
             let keyHolders = model.keyringKeyHolders
-            let mine = model.wallets.filter { $0.keyKind != .none && !$0.isSLHDSAKey && !keyHolders.contains($0.id) }
-            let keyringKeys = model.wallets.filter { keyHolders.contains($0.id) }
-            let rescueKeys = model.wallets.filter { $0.keyKind != .none && $0.isSLHDSAKey && !keyHolders.contains($0.id) }
+            let mine = shown.filter { $0.keyKind != .none && !$0.isSLHDSAKey && !keyHolders.contains($0.id) }
+            let keyringKeys = shown.filter { keyHolders.contains($0.id) }
+            let rescueKeys = shown.filter { $0.keyKind != .none && $0.isSLHDSAKey && !keyHolders.contains($0.id) }
             let book = model.wallets.filter { $0.keyKind == .none && !$0.address.isContract }
             let contracts = model.wallets.filter { $0.address.isContract }
             if !mine.isEmpty {

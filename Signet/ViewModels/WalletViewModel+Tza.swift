@@ -241,17 +241,33 @@ extension WalletViewModel {
         return Set(all.filter { memberKeyUse[memberKeyUseKey($0.address)] == false && isMemberKeyElsewhere($0, memberships: memberships) }.map(\.id))
     }
 
+    /// Keys of a stateful account the wallet has, not in use on this network as accounts of their
+    /// own: the account menu leaves them out (Keys… shows them, with Export…). A key whose
+    /// account Signet no longer has, or one holding tez or revealed here, stays in the menu.
+    var foldedKeyIDs: Set<String> {
+        let memberships = keyringMemberships()
+        guard !memberships.isEmpty else { return [] }
+        let accounts = Set(allWallets.map(\.address.value))
+        return Set(wallets.filter { wallet in
+            guard !wallet.address.isTza, wallet.keyKind != .none, let key = wallet.publicKey,
+                  memberKeyUse[memberKeyUseKey(wallet.address)] != true else { return false }
+            return (memberships[key] ?? []).contains { $0.account != wallet.address.value && accounts.contains($0.account) }
+        }.map(\.id))
+    }
+
     func memberKeyUseKey(_ address: Address) -> String {
         "\(network.name)|\(network.rpcURL.absoluteString)|\(address.value)"
     }
 
-    /// Asks the node in use, once per network and node, whether each key of a stateful account on
-    /// another network is in use here: a balance or a revealed key keeps it listed.
+    /// Asks the node in use, once per network and node, whether each key of a stateful account is
+    /// in use here as an account of its own: a balance or a revealed key keeps it listed (and, on
+    /// another network than its account's, shown at all).
     func checkMemberKeys() async {
-        guard TzaVisibility.isOn else { return }
         let memberships = keyringMemberships()
-        let candidates = allWallets.filter {
-            memberKeyUse[memberKeyUseKey($0.address)] == nil && isMemberKeyElsewhere($0, memberships: memberships)
+        let candidates = allWallets.filter { wallet in
+            guard memberKeyUse[memberKeyUseKey(wallet.address)] == nil, !wallet.address.isTza, wallet.keyKind != .none,
+                  let key = wallet.publicKey else { return false }
+            return (memberships[key] ?? []).contains { $0.account != wallet.address.value }
         }
         guard !candidates.isEmpty else { return }
         let chain = currentChain

@@ -370,6 +370,14 @@ extension WalletViewModel {
 
     // MARK: The rescue key
 
+    /// The wallet entry holding `key` of `account`'s keyring in software, rescue key included:
+    /// what Keys… exports.
+    func softwareHolder(of key: KeyringKey, for account: Wallet) -> Wallet? {
+        let software: [KeyKind] = [.unencrypted, .encrypted]
+        if account.publicKey == key.publicKey { return software.contains(account.keyKind) ? account : nil }
+        return allWallets.first { $0.publicKey == key.publicKey && software.contains($0.keyKind) }
+    }
+
     /// The wallet entry holding the rescue key of `account`'s keyring (as last read), if Signet
     /// holds it in software.
     func rescueKeyHolder(of account: Wallet) -> Wallet? {
