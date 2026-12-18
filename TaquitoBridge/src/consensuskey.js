@@ -31,7 +31,15 @@ export function consensusKeyProofMessage(chainId, delegate, publicKey) {
 
 /** Whether `proof` is `publicKey`'s proof for `delegate` on `chainId`. */
 export function checkConsensusKeyProof(chainId, delegate, publicKey, proof) {
-  const message = consensusKeyProofMessage(chainId, delegate, publicKey);
+  return checkProofOver(consensusKeyProofMessage(chainId, delegate, publicKey), publicKey, proof);
+}
+
+/**
+ * Whether `proof` is `publicKey`'s proof over `message` (hex), as Vienna checks every key proof
+ * (`Operation_repr.verify_proof`): a BLS key's proof-of-possession signature, any other key's
+ * plain signature.
+ */
+export function checkProofOver(message, publicKey, proof) {
   if (publicKey.startsWith("BLpk")) {
     if (typeof proof !== "string" || !proof.startsWith("BLsig")) return false;
     const [pk] = b58DecodeAndCheckPrefix(publicKey, [PrefixV2.BLS12_381PublicKey]);
@@ -91,7 +99,14 @@ export async function consensusKeyProof(rpcUrl, signerSpec, delegate) {
 /** The proof by an in-memory `signer`'s key for `delegate` on `chainId`, checked. */
 export async function proveConsensusKey(signer, chainId, delegate) {
   const publicKey = await signer.publicKey();
-  const message = consensusKeyProofMessage(chainId, delegate, publicKey);
+  const proof = await proveOver(signer, consensusKeyProofMessage(chainId, delegate, publicKey));
+  if (!checkConsensusKeyProof(chainId, delegate, publicKey, proof)) throw new Error("The consensus key proof did not verify.");
+  return { proof, publicKey, chainId };
+}
+
+/** An in-memory `signer`'s proof over `message` (hex), as `checkProofOver` reads it. */
+export async function proveOver(signer, message) {
+  const publicKey = await signer.publicKey();
   let proof;
   if (publicKey.startsWith("BLpk")) {
     const [secret] = b58DecodeAndCheckPrefix(await signer.secretKey(), [PrefixV2.BLS12_381SecretKey]);
@@ -103,6 +118,5 @@ export async function proveConsensusKey(signer, chainId, delegate) {
   } else {
     proof = (await signer.sign(message)).prefixSig;
   }
-  if (!checkConsensusKeyProof(chainId, delegate, publicKey, proof)) throw new Error("The consensus key proof did not verify.");
-  return { proof, publicKey, chainId };
+  return proof;
 }

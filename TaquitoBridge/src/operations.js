@@ -10,6 +10,7 @@
 
 import { blake2b } from "@noble/hashes/blake2.js";
 import { RpcClient } from "@tezos-x/octez.js-rpc";
+import { signOperation, StatefulAccountSigner, TezosToolkit } from "@tezos-x/octez.js";
 import { forgeRawOperation } from "./rawforge.js";
 import { localForger } from "@tezos-x/octez.js-local-forging";
 import { encodeOpHash, b58DecodeAndCheckPrefix, b58Encode, PrefixV2 } from "@tezos-x/octez.js-utils";
@@ -191,14 +192,34 @@ function describeFailure(results) {
   return errors ? JSON.stringify(errors).slice(0, 400) : "no result";
 }
 
-/** Forges locally, signs, preapplies and injects `opOb` with the toolkit's signer. */
+/**
+ * Signs `forged` (the forged `contents`) with `signer`: plainly, or by name (octez.js's
+ * `signOperation`, protocol Vienna's For_auth form) when the signer is a key of a stateful
+ * account's keyring. `{ signature, sbytes }`, the signature as preapply takes it.
+ */
+export async function signForged(rpcUrl, signer, forged, contents) {
+  if (signer instanceof StatefulAccountSigner) {
+    const tk = new TezosToolkit(rpcUrl);
+    tk.setSignerProvider(signer);
+    return signOperation(tk._context, forged, contents);
+  }
+  const { prefixSig, sbytes } = await signer.sign(forged, new Uint8Array([3]));
+  return { signature: prefixSig, sbytes };
+}
+
+/**
+ * Forges locally, signs, preapplies and injects `opOb` with the toolkit's signer: plainly, or for
+ * a key of a stateful account's keyring (a `StatefulAccountSigner`) with octez.js's named-key
+ * signature. Only that signer signs by name: Vienna still accepts an upgraded account's plain
+ * signature by its own `default` key, which Ledger, AirGap and remote signers can make.
+ */
 export async function signAndInject(tk, rpcUrl, opOb) {
   const { branch, contents, protocol } = opOb;
   const chainID = await assertNoPending(rpcUrl, await tk.signer.publicKeyHash());
   const forged = await localForger.forge({ branch, contents });
-  const { prefixSig, sbytes } = await tk.signer.sign(forged, new Uint8Array([3]));
+  const { signature, sbytes } = await signForged(rpcUrl, tk.signer, forged, contents);
   const rpc = new RpcClient(rpcUrl);
-  const replies = await rpc.preapplyOperations([{ branch, contents, protocol, signature: prefixSig }]);
+  const replies = await rpc.preapplyOperations([{ branch, contents, protocol, signature }]);
   const results = replies.flatMap((r) => r.contents ?? []);
   if (results.length !== contents.length || results.some((c, i) => !preapplyAccepted(contents[i], c))) {
     throw new Error(`The node did not apply the operation: ${describeFailure(results)}`);

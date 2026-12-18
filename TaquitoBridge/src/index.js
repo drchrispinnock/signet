@@ -7,6 +7,7 @@
 
 import "./polyfills.js";
 import { TezosToolkit } from "@tezos-x/octez.js";
+import { StatefulAccountSigner } from "@tezos-x/octez.js";
 import { validateAddress, ValidationResult } from "@tezos-x/octez.js-utils";
 
 const toolkits = new Map();
@@ -547,6 +548,9 @@ export async function estimateRawOperation(rpcUrl, source, publicKey, contentsJs
 export async function sendRawOperation(rpcUrl, signerSpec, contentsJson, limitsJson) {
   const limits = parseLimits(limitsJson);
   const signer = await signerFor(signerSpec);
+  // These operations were priced for a plain signature: a key of a stateful account's keyring
+  // (a named-key signature) is not offered here yet.
+  if (signer instanceof StatefulAccountSigner) throw new Error("Only Send and keyring changes can be signed with another key of a stateful account's keyring yet");
   const [source, publicKey] = await Promise.all([signer.publicKeyHash(), signer.publicKey()]);
   const chainID = await assertNoPending(rpcUrl, source);
   const { rpc, branch, contents, forged, protocol, feeMutez } = await prepareRaw(rpcUrl, source, publicKey, JSON.parse(contentsJson));
@@ -600,3 +604,4 @@ export async function waitForRawOperation(rpcUrl, hash, maxBlocks = 12) {
 // ---- Consensus and companion key proofs (Vienna) ------------------------------------------------
 
 export { consensusKeyProof, consensusKeyProofRule, checkConsensusKeyProof, verifyConsensusKeyProof } from "./consensuskey.js";
+export { namedCallParams, keyringProofMessage, checkKeyringProof, keyringProof, estimateNamedTransaction, sendNamedTransaction } from "./keyring.js";

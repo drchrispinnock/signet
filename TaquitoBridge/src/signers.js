@@ -3,16 +3,29 @@
 //   { "kind": "ledger", "path": "44'/1729'/0'/0'", "derivationType": 0, "address": "tz1…" }
 //   { "kind": "airgap", "publicKey": "edpk…", "address": "tz1…" }  — AirGap Vault, by QR codes
 //   { "kind": "remote", "locator": "tcp://host:7732/tz1…", "publicKey": "…", "address": "tz1…" }  — octez-signer
+//   a secret key's spec plus "account" and "keyName": that key of the stateful account's keyring,
+//   signing as the account with a named-key signature (protocol Vienna)
 // Secret keys only ever arrive here for the one operation and are not kept.
 
 import { InMemorySigner } from "@tezos-x/octez.js-signer";
 import { ledgerSignerFor } from "./ledger.js";
 import { airGapSignerFor } from "./airgap.js";
 import { remoteSignerFor } from "./remote.js";
+import { StatefulAccountSigner } from "@tezos-x/octez.js";
 
 export async function signerFor(spec) {
   const s = typeof spec === "string" ? JSON.parse(spec) : spec;
   if (!s || typeof s !== "object") throw new Error("signerFor: missing signing key");
+  // A key of a stateful account's keyring signing as the account: the key's own spec (its address
+  // is the key's) inside octez.js's StatefulAccountSigner, whose address is the account's, so
+  // octez.js signs by name. Only keys held in the wallet: a Ledger, a remote signer or AirGap
+  // Vault would be shown bytes it cannot read.
+  if (s.account != null) {
+    const { account, keyName, ...key } = s;
+    if (key.kind !== "secret") throw new Error("Only a key held in the wallet can sign for a stateful account yet");
+    if (typeof account !== "string" || typeof keyName !== "string") throw new Error("signerFor: a keyring key needs its account and name");
+    return new StatefulAccountSigner(account, await signerFor(key), { keyName });
+  }
   switch (s.kind) {
     case "ledger":
       return ledgerSignerFor(s);
