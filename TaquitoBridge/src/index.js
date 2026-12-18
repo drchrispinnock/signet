@@ -585,3 +585,7 @@ export async function waitForRawOperation(rpcUrl, hash, maxBlocks = 12) {
   }
   throw new Error(`operation ${hash} not seen in ${maxBlocks} blocks`);
 }
+
+// ---- Consensus and companion key proofs (Vienna) ------------------------------------------------
+
+export { consensusKeyProof, consensusKeyProofRule, checkConsensusKeyProof, verifyConsensusKeyProof } from "./consensuskey.js";

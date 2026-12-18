@@ -8,8 +8,10 @@
 // Manager operation: tag | source (pkh: 1-byte curve tag + 20 bytes) | fee | counter | gas_limit |
 // storage_limit (all unsigned zarith) | body. Bodies: reveal (107) = public key + optional proof;
 // update_consensus_key (114) and update_companion_key (115) = public key + optional proof.
-// Public key = 1-byte curve tag + raw key. Optional proof = 00, or ff + 4-byte length + BLS
-// signature (96 bytes). The whole operation is branch (32 bytes) followed by the contents.
+// Public key = 1-byte curve tag + raw key. Optional proof = 00, or ff + 4-byte length + the
+// signature's raw bytes: 96 for BLS, 64 for Ed25519, secp256k1 and P-256 (Vienna requires a proof
+// for every consensus and companion key, octez.js 25.1 forges BLS proofs only). The whole
+// operation is branch (32 bytes) followed by the contents.
 
 import { sha256 } from "@noble/hashes/sha2.js";
 
@@ -33,7 +35,14 @@ const PK = {
   xmpk: { prefix: [1, 121, 6, 180], tag: 5 },
 };
 const BLOCK_HASH = { prefix: [1, 52], length: 32 };
-const BLS_SIGNATURE = { prefix: [40, 171, 64, 207], length: 96 };
+// Signatures a proof may be, by base58 prefix (octez `base58.ml`), longest names first.
+const PROOF_SIGNATURES = [
+  ["spsig1", { prefix: [13, 115, 101, 19, 63], length: 64 }],
+  ["edsig", { prefix: [9, 245, 205, 134, 18], length: 64 }],
+  ["BLsig", { prefix: [40, 171, 64, 207], length: 96 }],
+  ["p2sig", { prefix: [54, 240, 44, 52], length: 64 }],
+  ["sig", { prefix: [4, 130, 43], length: 64 }],
+];
 
 const ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 
@@ -102,15 +111,22 @@ export function encodedContractAddress(address) {
   return "01" + hex(b58check(address, CONTRACT_HASH)) + "00";
 }
 
-function publicKey(key) {
+export function encodedPublicKey(key) {
   const spec = PK[key.slice(0, 4)];
   if (!spec) throw new Error(`unknown public key kind ${key}`);
   return byte(spec.tag) + hex(b58check(key, spec));
 }
 
+/** A signature's raw bytes, for the prefixes a proof may carry. */
+export function signatureBytes(sig) {
+  const found = PROOF_SIGNATURES.find(([name]) => typeof sig === "string" && sig.startsWith(name));
+  if (!found) throw new Error(`not a signature Signet can put in a proof: ${String(sig).slice(0, 12)}…`);
+  return b58check(sig, found[1]);
+}
+
 function proof(sig) {
   if (!sig) return "00";
-  const bytes = b58check(sig, BLS_SIGNATURE);
+  const bytes = signatureBytes(sig);
   return "ff" + u32(bytes.length) + hex(bytes);
 }
 
@@ -119,9 +135,9 @@ function content(c) {
   if (tag === undefined) throw new Error(`Signet does not forge "${c.kind}" operations itself`);
   const header = byte(tag) + publicKeyHash(c.source) + zarith(c.fee) + zarith(c.counter) + zarith(c.gas_limit) + zarith(c.storage_limit);
   switch (c.kind) {
-    case "reveal": return header + publicKey(c.public_key) + proof(c.proof);
+    case "reveal": return header + encodedPublicKey(c.public_key) + proof(c.proof);
     case "update_consensus_key":
-    case "update_companion_key": return header + publicKey(c.pk) + proof(c.proof);
+    case "update_companion_key": return header + encodedPublicKey(c.pk) + proof(c.proof);
   }
 }
 

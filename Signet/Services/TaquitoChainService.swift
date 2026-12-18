@@ -374,16 +374,22 @@ struct TaquitoChainService: ChainService {
         return try await TzKTService(baseURL: tzkt, session: session).bakers(limit: limit)
     }
 
-    /// Operations Taquito cannot encode itself (keys of schemes it does not know) go through the node.
+    /// Operations Taquito cannot encode itself go through the raw path: keys of schemes it does
+    /// not know, and proofs other than BLS ones (Vienna's proof for an Ed25519, secp256k1 or
+    /// P-256 key; octez.js 25.1 forges BLS proofs only).
     private func rawContents(for operation: StakingOperation) -> [[String: Any]]? {
         switch operation {
-        case .updateConsensusKey(let pk, let proof) where !Self.taquitoEncodablePublicKey(pk):
+        case .updateConsensusKey(let pk, let proof) where Self.needsRawPath(pk, proof):
             return [["kind": "update_consensus_key", "pk": pk] .merging(proof.map { ["proof": $0] } ?? [:]) { $1 }]
-        case .updateCompanionKey(let pk, let proof) where !Self.taquitoEncodablePublicKey(pk):
+        case .updateCompanionKey(let pk, let proof) where Self.needsRawPath(pk, proof):
             return [["kind": "update_companion_key", "pk": pk].merging(proof.map { ["proof": $0] } ?? [:]) { $1 }]
         default:
             return nil
         }
+    }
+
+    static func needsRawPath(_ pk: String, _ proof: String?) -> Bool {
+        !taquitoEncodablePublicKey(pk) || (proof.map { !$0.hasPrefix("BLsig") } ?? false)
     }
 
     static func taquitoEncodablePublicKey(_ pk: String) -> Bool {
@@ -422,6 +428,25 @@ struct TaquitoChainService: ChainService {
         let r = try await signing { try await bridge.sign("provePossession", [signer.bridgeSpec]) }
         guard let proof = r["proof"]?.stringValue else { throw TaquitoBridge.BridgeError.javaScript("no proof returned") }
         return proof
+    }
+
+    func consensusKeyProofRule() async throws -> ConsensusKeyProofRule {
+        let r = try await TaquitoBridge.BridgeError.typed { try await bridge.call("consensusKeyProofRule", [network.rpcURL.absoluteString]) }
+        return r["rule"]?.stringValue == "every" ? .everyKey : .blsKeysOnly
+    }
+
+    func consensusKeyProof(signer: SigningKey, delegate: Address) async throws -> String {
+        try await verifyChain()
+        let r = try await signing { try await bridge.sign("consensusKeyProof", [network.rpcURL.absoluteString, signer.bridgeSpec, delegate.value]) }
+        guard let proof = r["proof"]?.stringValue else { throw TaquitoBridge.BridgeError.javaScript("no proof returned") }
+        return proof
+    }
+
+    func verifyConsensusKeyProof(_ proof: String, publicKey: String, delegate: Address) async throws -> ConsensusKeyProofCheck {
+        try await verifyChain()
+        let r = try await TaquitoBridge.BridgeError.typed { try await bridge.call("verifyConsensusKeyProof", [network.rpcURL.absoluteString, delegate.value, publicKey, proof]) }
+        if r["valid"]?.boolValue == true { return .valid }
+        return r["wellFormed"]?.boolValue == false ? .malformed : .wrong
     }
 
     /// Fungible tokens from TzKT. Indexer trouble is logged and shown as an empty list.

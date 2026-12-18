@@ -346,7 +346,26 @@ automatic download is off by default. The updater is not started under the test 
   updateCompanionKey`). `getDelegateInfo` reads the delegate and, for bakers, the delegate record
   (consensus/companion keys, grace period) plus whether the delegate accepts stakers. tz4 keys need a
   BLS proof of possession (`provePossession` via `InMemorySigner.provePossession`) to become
-  consensus or companion keys, so only our own tz4 wallets can be chosen for that. "Create proof
+  consensus or companion keys, so only our own tz4 wallets can be chosen for that. **From
+  Vienna every consensus and companion key carries a proof** (December 2026, checked live on
+  Viennanet: `missing_consensus_key_proof` without one), bound to the chain and the baker:
+  `"Tezos consensus key" ‖ chain id ‖ baker ‖ key`, signed by the new key, plainly (Blake2b, no
+  watermark) for tz1–tz3 and with the BLS proof-of-possession signature over that message for
+  tz4 (the old proof over the bare key is refused there), as `octez-client create consensus key
+  proof for <key> and delegate <baker>` makes it. `consensusKeyProofRule` (the node's constants
+  carry `tz7_consensus_key_enable` from Vienna: `ConsensusKeyProofRule.everyKey`, else
+  `.blsKeysOnly`) decides; the Baking sheet reads it when it opens and then asks for a proof for
+  every key, made by `WalletViewModel.consensusKeyProof(by:passphrase:)` (the bridge's
+  `src/consensuskey.js`, `consensusKeyProof`, a signing call, software keys only, checked before
+  it is returned) when the key is one of our clear or encrypted accounts, pasted otherwise; a
+  pasted proof is checked first against the key, the baker and the chain
+  (`checkPastedConsensusKeyProof`, the bridge's `verifyConsensusKeyProof`), since the node answers
+  a malformed one with a bare "failed to parse the request body" rather than a wrong proof. A
+  non-BLS proof goes through the raw path (`TaquitoChainService.needsRawPath`; `rawforge.js`
+  forges `ff ‖ length ‖ signature`), since octez.js 25.1 forges BLS proofs only; the node's
+  refusals read as `ChainError.consensusKeyProofMissing` / `consensusKeyProofIncorrect`.
+  `test/consensus-key.cjs` holds Viennanet's own forging and an applied proof;
+  `ViennanetConsensusKeyTests` is the live round trip. "Create proof
   of possession…" (both menus, after Export secret key, shown by `canProveSelectedKey`: a tz4
   account with a clear or encrypted key; Taquito's Ledger signer cannot make one) opens
   `ProofOfPossessionSheet`, which asks the password for an encrypted key, calls
