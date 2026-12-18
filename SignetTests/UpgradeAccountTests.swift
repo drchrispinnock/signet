@@ -26,8 +26,8 @@ struct UpgradeAccountTests {
     }
 
     @Test func namesTheRescueKeyAfterItsAccount() {
-        #expect(StatefulAccount.rescueAlias(for: "Alice", taken: ["Alice"]) == "Alice-rescue")
-        #expect(StatefulAccount.rescueAlias(for: "Alice", taken: ["Alice", "Alice-rescue", "Alice-rescue-2"]) == "Alice-rescue-3")
+        #expect(StatefulAccount.rescueAlias(for: "Alice", taken: ["Alice"]) == "Alice (Rescue)")
+        #expect(StatefulAccount.rescueAlias(for: "Alice", taken: ["Alice", "Alice (Rescue)", "Alice (Rescue 2)"]) == "Alice (Rescue 3)")
     }
 
     @Test func readsTheNodesReply() throws {
@@ -78,23 +78,23 @@ struct UpgradeAccountTests {
         // The rescue key is on disk, under the account's name, before the upgrade is sent.
         let first = try await model.prepareAccountUpgrade(rescuePassword: nil, passphrase: nil)
         #expect(first.madeRescueKey)
-        #expect(first.rescueKey.alias == "Upgrader-rescue")
+        #expect(first.rescueKey.alias == "Upgrader (Rescue)")
         #expect(first.rescueKey.isRescueKey)
-        #expect(try store.load().contains { $0.alias == "Upgrader-rescue" && $0.publicKey == first.upgrade.rescuePublicKey })
+        #expect(try store.load().contains { $0.alias == "Upgrader (Rescue)" && $0.publicKey == first.upgrade.rescuePublicKey })
         #expect(first.upgrade.statement.contains(first.upgrade.rescuePublicKey))
         #expect(model.selectedWallet?.alias == "Upgrader", "the selection stays on the account")
 
         // Preparing again (say after Back) uses the same rescue key.
         let again = try await model.prepareAccountUpgrade(rescuePassword: nil, passphrase: nil)
         #expect(!again.madeRescueKey)
-        #expect(again.rescueKey.alias == "Upgrader-rescue")
+        #expect(again.rescueKey.alias == "Upgrader (Rescue)")
         #expect(again.upgrade.rescuePublicKey == first.upgrade.rescuePublicKey)
 
         _ = try await model.upgradeAccount(again, passphrase: nil)
         await model.refreshAccountUpgradeState()
         #expect(model.selectedAccountIsStateful)
         #expect(!model.canUpgradeSelectedAccount)
-        #expect(model.selectedRescueKey?.alias == "Upgrader-rescue")
+        #expect(model.selectedRescueKey?.alias == "Upgrader (Rescue)")
         await #expect(throws: UpgradeError.alreadyStateful) { _ = try await model.prepareAccountUpgrade(rescuePassword: nil, passphrase: nil) }
     }
 

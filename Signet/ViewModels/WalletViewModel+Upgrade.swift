@@ -3,8 +3,8 @@ import Foundation
 /// Upgrading an implicit account (tz1 to tz4) to a stateful account (protocol Vienna;
 /// `StatefulAccount`). In order:
 /// 1. a rescue key, an SLH-DSA-SHA2-128s key, is made and written to the wallet directory as
-///    `<account alias>-rescue`, encrypted with its own password when one is given, before it
-///    signs anything; an earlier attempt's rescue key, under that alias, is used again;
+///    `<account alias> (Rescue)`, encrypted with its own password when one is given, before it
+///    signs anything; an earlier attempt's rescue key is used again;
 /// 2. the bridge has the rescue key prove possession for the account on the node's chain and
 ///    the account sign the upgrader's statement, and checks both (`signAccountUpgrade`);
 /// 3. the call to the upgrader is estimated (the node checks both signatures in simulation)
@@ -138,10 +138,13 @@ extension WalletViewModel {
         return (sent.hash, level)
     }
 
-    /// The rescue key an earlier, unfinished attempt stored for `wallet`: `<alias>-rescue`, an
+    /// The rescue key an earlier, unfinished attempt stored for `wallet`: `<alias> (Rescue)`, an
     /// SLH-DSA key Signet can sign with.
     func earlierRescueKey(for wallet: Wallet) -> Wallet? {
-        wallets.first { $0.alias == "\(wallet.alias)-rescue" && $0.isRescueKey && ($0.keyKind == .unencrypted || $0.keyKind == .encrypted) }
+        let names = StatefulAccount.earlierRescueAliases(for: wallet.alias)
+        return names.lazy.compactMap { name in
+            self.wallets.first { $0.alias == name && $0.isRescueKey && ($0.keyKind == .unencrypted || $0.keyKind == .encrypted) }
+        }.first
     }
 
     enum UpgradeAttemptError: LocalizedError, Equatable {

@@ -49,14 +49,20 @@ enum StatefulAccount {
     /// The upgrader, at the same address on every chain that has one.
     static let upgrader = Address("KT1UpgradeToStatefuLAccountNow2YZN5k")
 
-    /// The alias a new rescue key of `account` is stored under: `<alias>-rescue`, then
-    /// `-rescue-2` and on, skipping every alias in `taken`.
+    /// The alias a new rescue key of `account` is stored under: `<alias> (Rescue)`, then
+    /// `(Rescue 2)` and on, skipping every alias in `taken`.
     static func rescueAlias(for account: String, taken: Set<String>) -> String {
-        let base = "\(account)-rescue"
+        let base = "\(account) (Rescue)"
         if !taken.contains(base) { return base }
         var n = 2
-        while taken.contains("\(base)-\(n)") { n += 1 }
-        return "\(base)-\(n)"
+        while taken.contains("\(account) (Rescue \(n))") { n += 1 }
+        return "\(account) (Rescue \(n))"
+    }
+
+    /// The aliases an earlier attempt may have stored `account`'s rescue key under (the first
+    /// builds wrote `<alias>-rescue`).
+    static func earlierRescueAliases(for account: String) -> [String] {
+        ["\(account) (Rescue)", "\(account)-rescue"]
     }
 
     /// The public key of a clear SLH-DSA secret key (SLsk…): FIPS 205 keeps it as the last 32

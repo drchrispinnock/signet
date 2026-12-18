@@ -376,11 +376,11 @@ automatic download is off by default. The updater is not started under the test 
   (`authenticator_hash`; `accountUpgradeState`, the header's "Stateful" tag). The rescue key is
   an SLH-DSA-SHA2-128s key (`SLsk`/`SLesk`/`SLpk`, a tz6 key hash, `KeyGenerator.
   generateRescueKey`, made in the bridge), stored as octez-client stores one (`gen keys --sig
-  slhdsa`): an ordinary alias `<account>-rescue` in the key files, encrypted with its own
+  slhdsa`): an ordinary alias `<account> (Rescue)` in the key files, encrypted with its own
   password when one is given (on by default on mainnet), written by `storeRescueKey` before it
   signs anything; the dropdown lists such keys under "Rescue keys" with a "Rescue key" tag
   (`Wallet.isRescueKey`). `WalletViewModel+Upgrade.swift`: `prepareAccountUpgrade` reuses an
-  earlier attempt's `<alias>-rescue` (SLH-DSA is stateless, so that is safe), has the bridge's
+  earlier attempt's `<alias> (Rescue)` (or the first builds' `<alias>-rescue`) (SLH-DSA is stateless, so that is safe), has the bridge's
   `signAccountUpgrade` (`src/upgrade.js`, a signing call) make the rescue key's proof of
   possession ("Tezos proof of possession" ‖ chain ‖ account ‖ key) and the account's signature
   of the PACK of the upgrader's statement, both checked, then estimates through the
