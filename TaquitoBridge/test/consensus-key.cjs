@@ -80,6 +80,26 @@ const forged = '3f167294c85d498b83db86290d0c3befc6f3ff1fba9ddca27c34947d80331edc
     assert.equal(ckNoNet.checkConsensusKeyProof(chain, baker, key, wrapped.replace(/\s+/g, '')), true);
   }
 
+  // tz7 (BLS48-581) consensus and companion keys (Vienna's tz7_consensus_key_enable): the raw path
+  // forges the key (tag 7) and its B8sig proof exactly as a Viennanet node forged them
+  // (test/tz7-consensus-key.json, from octez.js's test-fixtures/vienna.ts). Signet cannot verify a
+  // tz7 proof (octez.js has no BLS48-581 pairing): a pasted one is checked for its form only and
+  // the node checks it in simulation.
+  {
+    const tz7 = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'tz7-consensus-key.json'), 'utf8'));
+    for (const [kind, u] of Object.entries(tz7.updates)) {
+      assert.equal(raw.forgeRawOperation(u.branch, u.contents), u.forged, kind);
+      assert.equal(raw.verifyRawForging(u.branch, u.contents, u.forged), u.forged, kind);
+    }
+    // The message ends with the key in binary: the tag 7 and the 73-byte compressed point.
+    const tz7Message = ck.consensusKeyProofMessage(chain, baker, tz7.publicKey);
+    assert.equal(tz7Message.length, 2 * (19 + 4 + 21 + 1 + 73));
+    assert.equal(tz7Message.slice(-148, -146), '07');
+    assert.deepEqual({ ...(await ck.verifyConsensusKeyProof('http://localhost:1', baker, tz7.publicKey, tz7.signature)) }, { valid: true, wellFormed: true, checked: false });
+    assert.deepEqual({ ...(await ck.verifyConsensusKeyProof('http://localhost:1', baker, tz7.publicKey, proof)) }, { valid: false, wellFormed: true });
+    assert.equal((await ck.verifyConsensusKeyProof('http://localhost:1', baker, tz7.publicKey, tz7.signature.slice(0, -1) + 'x')).wellFormed, false);
+  }
+
   // Only keys Signet holds in software make proofs; the rest are pasted.
   await assert.rejects(() => ck.consensusKeyProof('http://localhost:1', JSON.stringify({ kind: 'ledger', path: "44'/1729'/0'/0'", address: baker }), baker), /paste it/);
 

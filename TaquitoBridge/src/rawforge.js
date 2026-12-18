@@ -25,6 +25,7 @@ const PKH = {
   tz4: { prefix: [6, 161, 166], tag: 3 },
   tz5: { prefix: [6, 161, 169], tag: 4 },
   tz6: { prefix: [6, 161, 171], tag: 5 },
+  tz7: { prefix: [6, 161, 174], tag: 7 }, // BLS48-581 (Vienna)
 };
 const PK = {
   edpk: { prefix: [13, 15, 37, 217], tag: 0, length: 32 },
@@ -33,11 +34,13 @@ const PK = {
   BLpk: { prefix: [6, 149, 135, 204], tag: 3, length: 48 },
   mdpk: { prefix: [13, 7, 237, 67], tag: 4, length: 1312 },
   xmpk: { prefix: [1, 121, 6, 180], tag: 5 },
+  B8pk: { prefix: [3, 162, 16, 82], tag: 7, length: 73 }, // BLS48-581 (Vienna's tz7)
 };
 const BLOCK_HASH = { prefix: [1, 52], length: 32 };
 // Signatures a proof may be, by base58 prefix (octez `base58.ml`), longest names first.
 const PROOF_SIGNATURES = [
   ["spsig1", { prefix: [13, 115, 101, 19, 63], length: 64 }],
+  ["B8sig", { prefix: [1, 129, 89, 184, 154], length: 584 }],
   ["edsig", { prefix: [9, 245, 205, 134, 18], length: 64 }],
   ["BLsig", { prefix: [40, 171, 64, 207], length: 96 }],
   ["p2sig", { prefix: [54, 240, 44, 52], length: 64 }],

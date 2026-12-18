@@ -21,6 +21,8 @@ struct ConsensusKeyProofTests {
         #expect(TaquitoChainService.needsRawPath(ed, "edsigtccRP9TL9En7aRCzyU8TANBjbKXKnyJdTxs8p7S632mYq6j4KP4Sq6kb7uHxMAvRdefgCoMVG7dFSSmVoQRjBHkXEWLioZ"))
         #expect(!TaquitoChainService.needsRawPath("BLpk1rfHVF9yGNzPmrSwZS84wtcX7upz8JN74A2NSRpeb4ToM4VuL5oePVdS9D7tfKEQBTKPrLwS", "BLsigB1Y7ZMNfRbe7zjaz7dcFS2GyhxKsKvh3VVKGNUh2EoKE4reAc4BeiHd3MRwxisdRoKeu76HPUKMCCvrWt6PMKhimJWXWTSyk2KBBa"))
         #expect(TaquitoChainService.needsRawPath("xmpkSomething", nil))
+        // tz7 (BLS48-581) keys and proofs: the raw path, which forges them as Viennanet does.
+        #expect(TaquitoChainService.needsRawPath("B8pk3PA6YZPgHDH8AQ5oGveXgKHZH1RUEJept87JuWLJKruw3SG8LQbnNGtTY8UdfKAQUWCHRh3MsvDoTaRAXpyg4M3TUp8UnjCHMWseSdZ9Uc", "B8sigSomething"))
     }
 
     /// Text copied from a terminal can carry a line break where the terminal wrapped it.
@@ -59,6 +61,14 @@ struct ConsensusKeyProofTests {
         }
         await #expect(throws: ChainError.consensusKeyProofMalformed) {
             try await model.checkPastedConsensusKeyProof("old proof edsigMockConsensusKeyProof", publicKey: key.publicKey!)
+        }
+
+        // A tz7 key's proof cannot be verified in Signet: its form is checked and the node does
+        // the rest when the update is estimated.
+        let tz7 = "B8pk3PA6YZPgHDH8AQ5oGveXgKHZH1RUEJept87JuWLJKruw3SG8LQbnNGtTY8UdfKAQUWCHRh3MsvDoTaRAXpyg4M3TUp8UnjCHMWseSdZ9Uc"
+        try await model.checkPastedConsensusKeyProof("B8sigMockProof", publicKey: tz7)
+        await #expect(throws: ChainError.consensusKeyProofIncorrect) {
+            try await model.checkPastedConsensusKeyProof("edsigMockConsensusKeyProof", publicKey: tz7)
         }
     }
 

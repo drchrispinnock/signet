@@ -271,7 +271,8 @@ struct MockChainService: ChainService {
     func consensusKeyProofRule() async throws -> ConsensusKeyProofRule { .blsKeysOnly }
     func consensusKeyProof(signer: SigningKey, delegate: Address) async throws -> String { "edsigMockConsensusKeyProof" }
     func verifyConsensusKeyProof(_ proof: String, publicKey: String, delegate: Address) async throws -> ConsensusKeyProofCheck {
-        proof == "edsigMockConsensusKeyProof" ? .valid : proof.hasPrefix("edsig") ? .wrong : .malformed
+        if publicKey.hasPrefix("B8pk") { return proof.hasPrefix("B8sig") ? .unchecked : .wrong }
+        return proof == "edsigMockConsensusKeyProof" ? .valid : proof.hasPrefix("edsig") ? .wrong : .malformed
     }
 
     func signPayload(signer: SigningKey, payloadHex: String) async throws -> SignedPayload {

@@ -126,7 +126,9 @@ enum StakingOperation: Hashable, Sendable {
 /// What a pasted consensus key proof is: one signature that proves the key for the baker, a
 /// signature that does not, or not a single well-formed signature at all.
 enum ConsensusKeyProofCheck: Sendable, Equatable {
-    case valid, wrong, malformed
+    /// `unchecked`: well formed, but Signet cannot verify it (a tz7, BLS48-581, key's proof); the
+    /// node checks it when the operation is simulated.
+    case valid, unchecked, wrong, malformed
 }
 
 /// Which consensus and companion keys carry a proof. Before Vienna only a BLS key proves

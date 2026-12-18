@@ -16,6 +16,10 @@ Arthur Breitman's `murbard@stateful-accounts` branch of https://github.com/trili
   (a `default` and an SLH-DSA `rescue_key`), no `bls_proofs` or `set_rescue_key`, and the
   creation batch signed by name with the hash of that keyring, checked against a tza account
   created on Viennanet.
+- `0005`: Vienna's tz7, BLS48-581 (in place of Alpha's FAEST, which shared its key hash prefix):
+  `tz7`/`B8pk`/`B8sk`/`B8esk`/`B8sig`, signing and proofs of possession in TypeScript (no
+  verification: that needs the pairing, so the node checks tz7 signatures), and local forging
+  of a proof of any scheme in key updates, checked against Viennanet's forging.
 
 To rebuild the tarballs:
 

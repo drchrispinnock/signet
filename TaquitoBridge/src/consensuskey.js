@@ -68,6 +68,12 @@ export async function verifyConsensusKeyProof(rpcUrl, delegate, publicKey, proof
   let wellFormed = true;
   try { signatureBytes(text); } catch { wellFormed = false; }
   if (!wellFormed) return { valid: false, wellFormed };
+  if (typeof publicKey === "string" && publicKey.startsWith("B8pk")) {
+    // A tz7 (BLS48-581) key's proof: octez.js signs with such keys but cannot verify their
+    // signatures (no BLS48-581 pairing), so it is checked for its form here and by the node when
+    // the operation is simulated.
+    return text.startsWith("B8sig") ? { valid: true, wellFormed, checked: false } : { valid: false, wellFormed };
+  }
   const chainId = await new RpcClient(rpcUrl).getChainId();
   return { valid: checkConsensusKeyProof(chainId, delegate, publicKey, text), wellFormed };
 }

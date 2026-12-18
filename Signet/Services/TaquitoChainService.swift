@@ -447,7 +447,7 @@ struct TaquitoChainService: ChainService {
     func verifyConsensusKeyProof(_ proof: String, publicKey: String, delegate: Address) async throws -> ConsensusKeyProofCheck {
         try await verifyChain()
         let r = try await TaquitoBridge.BridgeError.typed { try await bridge.call("verifyConsensusKeyProof", [network.rpcURL.absoluteString, delegate.value, publicKey, proof]) }
-        if r["valid"]?.boolValue == true { return .valid }
+        if r["valid"]?.boolValue == true { return r["checked"]?.boolValue == false ? .unchecked : .valid }
         return r["wellFormed"]?.boolValue == false ? .malformed : .wrong
     }
 

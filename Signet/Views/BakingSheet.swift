@@ -247,6 +247,8 @@ struct BakingSheet: View {
         }
     }
     private var pickedIsBLS: Bool { pickedPublicKey?.hasPrefix("BLpk") == true }
+    /// A tz7 (BLS48-581) key, from Vienna a consensus or companion key (`tz7_consensus_key_enable`).
+    private var pickedIsTz7: Bool { pickedPublicKey?.hasPrefix("B8pk") == true }
     private var everyKeyProves: Bool { proofRule == .everyKey }
     private var proofNeeded: Bool { pickedPublicKey.map { (proofRule ?? .blsKeysOnly).needsProof(for: $0) } ?? false }
     /// The chosen account, when Signet makes the proof with its key: from Vienna any key it holds
@@ -271,7 +273,7 @@ struct BakingSheet: View {
                 }
             }
             TextField("Or paste a public key or address", text: $pastedPublicKey,
-                      prompt: Text(role == .companion ? "BLpk… or tz4…" : "edpk… / sppk… / p2pk… / BLpk… / mdpk… / xmpk… or a tz address"))
+                      prompt: Text(role == .companion ? (everyKeyProves ? "BLpk… / B8pk… or tz4…" : "BLpk… or tz4…") : "edpk… / sppk… / p2pk… / BLpk… / B8pk… / mdpk… / xmpk… or a tz address"))
                 .font(.callout.monospaced()).autocorrectionDisabled()
                 .onChange(of: pastedPublicKey) { if !pastedPublicKey.isEmpty { chosenKeyWallet = nil }; pastedKeyChanged() }
             lookupStatus
@@ -280,16 +282,20 @@ struct BakingSheet: View {
                     if w.keyKind == .encrypted { PasswordField(model: model, wallet: w, text: $keyPassphrase, label: "Password for “\(w.alias)” (to prove possession)") }
                     else { Text(everyKeyProves ? "Signet will make the key's proof from this account's key." : "Signet will produce the BLS proof of possession from this account's key.").font(.callout).foregroundStyle(.secondary) }
                 } else if everyKeyProves {
-                    TextField("Proof of possession", text: $pastedProof, prompt: Text("edsig… / spsig1… / p2sig… / BLsig…")).font(.callout.monospaced()).autocorrectionDisabled()
+                    TextField("Proof of possession", text: $pastedProof, prompt: Text("edsig… / spsig1… / p2sig… / BLsig… / B8sig…")).font(.callout.monospaced()).autocorrectionDisabled()
                     Text("On \(model.network.name) every consensus and companion key proves it is held, for this baker. Make the proof where the key lives, with octez-client create consensus key proof for <key> and delegate \(wallet?.address.value ?? "<baker>"), and paste it here.")
                         .font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
+                    if pickedIsTz7 {
+                        Text("Signet cannot check a tz7 key's proof itself; \(model.network.name) checks it when the update is estimated.")
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
                 } else {
                     TextField("Proof of possession (BLsig…)", text: $pastedProof).font(.callout.monospaced()).autocorrectionDisabled()
                     Text("BLS keys must prove possession. Paste the proof made where the key lives, e.g. octez-client's BLS proof for that key.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
             }
-            Text(role == .consensus ? "Takes effect after the consensus-rights delay (a few cycles)." : "Companion keys must be tz4 (BLS).")
+            Text(role == .consensus ? "Takes effect after the consensus-rights delay (a few cycles)." : (everyKeyProves ? "Companion keys must be BLS keys: tz4, or tz7 (BLS48-581) where the network allows it." : "Companion keys must be tz4 (BLS)."))
                 .font(.callout).foregroundStyle(.secondary)
         }
         .formStyle(.grouped).scrollDisabled(true)
@@ -353,7 +359,7 @@ struct BakingSheet: View {
                 Button("Back") { mode = .overview }.keyboardShortcut(.cancelAction)
                 Button("Continue") { Task { await prepareKeyUpdate(role) } }
                     .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
-                    .disabled(pickedPublicKey == nil || !proofAvailable || (role == .companion && !pickedIsBLS))
+                    .disabled(pickedPublicKey == nil || !proofAvailable || (role == .companion && !(pickedIsBLS || (everyKeyProves && pickedIsTz7))))
             case .parameters:
                 Button("Back") { mode = .overview }.keyboardShortcut(.cancelAction)
                 Button("Continue") { if let p = parsedParameters, let wallet { startConfirm(.setStakingParameters(p, source: wallet.address)) } }

@@ -364,6 +364,11 @@ automatic download is off by default. The updater is not started under the test 
   non-BLS proof goes through the raw path (`TaquitoChainService.needsRawPath`; `rawforge.js`
   forges `ff ‖ length ‖ signature`), since octez.js 25.1 forges BLS proofs only; the node's
   refusals read as `ChainError.consensusKeyProofMissing` / `consensusKeyProofIncorrect`.
+  **tz7 (BLS48-581) consensus and companion keys** (Vienna allows them, `tz7_consensus_key_enable`)
+  are pasted with their proof, as the baker makes them where the key lives; Signet holds no tz7
+  key. The raw path forges `B8pk` (tag 7) and its `B8sig` proof; octez.js cannot verify a tz7
+  signature (no pairing), so a pasted proof is checked for its form only
+  (`ConsensusKeyProofCheck.unchecked`) and the node checks it in simulation.
   `test/consensus-key.cjs` holds Viennanet's own forging and an applied proof;
   `ViennanetConsensusKeyTests` is the live round trip.
   **Stateful accounts (Vienna, December 2026).** "Upgrade to stateful account…" (both menus,
