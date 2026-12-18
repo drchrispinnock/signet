@@ -182,3 +182,147 @@ extension WalletViewModel {
         return (sent.hash, level)
     }
 }
+
+// MARK: - Keys of stateful accounts on other networks
+
+/// Where a key belongs to a stateful account: by network name, or by chain id.
+struct KeyringMembership: Hashable, Sendable {
+    var account: String
+    var network: String?
+    var chain: String?
+}
+
+extension WalletViewModel {
+    /// The stateful accounts each public key is a key of, as far as Signet knows: by network name
+    /// (tza records, keyrings read this run) and by chain id (proofs it made, kept across runs;
+    /// the rescue key's comes from the upgrade).
+    func keyringMemberships() -> [String: Set<KeyringMembership>] {
+        var result: [String: Set<KeyringMembership>] = [:]
+        for record in tzaAccountRecords.values {
+            for key in record.keys {
+                result[key.publicKey, default: []].insert(KeyringMembership(account: record.address.value, network: record.network))
+            }
+        }
+        for (place, state) in knownKeyrings {
+            let parts = place.split(separator: "|", omittingEmptySubsequences: false)
+            guard parts.count >= 3, let account = parts.last else { continue }
+            for key in state.keyring ?? [] {
+                result[key.publicKey, default: []].insert(KeyringMembership(account: String(account), network: String(parts[0])))
+            }
+        }
+        for proof in keyringProofKeys {
+            let parts = proof.split(separator: "|")
+            guard parts.count == 3 else { continue }
+            result[String(parts[2]), default: []].insert(KeyringMembership(account: String(parts[1]), chain: String(parts[0])))
+        }
+        return result
+    }
+
+    /// Whether `wallet` holds only keys of stateful accounts on other networks: it is a key of
+    /// some other account's keyring, and of none on the network in use. A chain id says where only
+    /// when the network in use pins its own.
+    func isMemberKeyElsewhere(_ wallet: Wallet, memberships: [String: Set<KeyringMembership>]) -> Bool {
+        guard !wallet.address.isTza, wallet.keyKind != .none, let key = wallet.publicKey else { return false }
+        let others = (memberships[key] ?? []).filter { $0.account != wallet.address.value }
+        guard !others.isEmpty else { return false }
+        return !others.contains { member in
+            if let name = member.network { return name == network.name }
+            guard let chain = member.chain, let here = network.expectedChainID else { return true }
+            return chain == here
+        }
+    }
+
+    /// The accounts in `all` holding only keys of stateful accounts on other networks that the
+    /// node here says are not in use: left out of the list (`TzaVisibility`). A key the node has
+    /// not been asked about, or could not answer for, stays listed.
+    func memberKeysElsewhere(in all: [Wallet]) -> Set<String> {
+        let memberships = keyringMemberships()
+        guard !memberships.isEmpty else { return [] }
+        return Set(all.filter { memberKeyUse[memberKeyUseKey($0.address)] == false && isMemberKeyElsewhere($0, memberships: memberships) }.map(\.id))
+    }
+
+    func memberKeyUseKey(_ address: Address) -> String {
+        "\(network.name)|\(network.rpcURL.absoluteString)|\(address.value)"
+    }
+
+    /// Asks the node in use, once per network and node, whether each key of a stateful account on
+    /// another network is in use here: a balance or a revealed key keeps it listed.
+    func checkMemberKeys() async {
+        guard TzaVisibility.isOn else { return }
+        let memberships = keyringMemberships()
+        let candidates = allWallets.filter {
+            memberKeyUse[memberKeyUseKey($0.address)] == nil && isMemberKeyElsewhere($0, memberships: memberships)
+        }
+        guard !candidates.isEmpty else { return }
+        let chain = currentChain
+        let multisig = self.multisig
+        let rpc = network.rpcURL
+        let found = await withTaskGroup(of: (Address, Bool?).self) { group in
+            for wallet in candidates {
+                group.addTask {
+                    let balance: Decimal?
+                    do { balance = try await chain.tezBalance(for: wallet.address).total } catch ChainError.accountNotOnChain { balance = 0 } catch { balance = nil }
+                    if let balance, balance > 0 { return (wallet.address, true) }
+                    do {
+                        let revealed = try await multisig.revealedPublicKey(rpcURL: rpc, address: wallet.address)
+                        if revealed != nil { return (wallet.address, true) }
+                        return (wallet.address, balance == nil ? nil : false)
+                    } catch {
+                        return (wallet.address, nil)
+                    }
+                }
+            }
+            var result: [(Address, Bool?)] = []
+            for await item in group { result.append(item) }
+            return result
+        }
+        guard network.rpcURL == rpc else { return }
+        for (address, inUse) in found { if let inUse { memberKeyUse[memberKeyUseKey(address)] = inUse } }
+    }
+}
+
+// MARK: - Adding, restoring and printing
+
+extension WalletViewModel {
+    /// Whether a tza address given to Add address is the user's own account: Signet made it
+    /// here (a record, kept when the account is forgotten), or the wallet holds in software a key
+    /// of the keyring the node has for it. A node that cannot say means watch-only.
+    func ownsTzaAccount(_ address: Address) async -> Bool {
+        if tzaAccountRecords[address.value] != nil { return true }
+        guard let state = try? await currentChain.accountUpgradeState(for: address), let keyring = state.keyring else { return false }
+        let probe = Wallet(alias: "", address: address, keyKind: .keyring)
+        return keyring.contains { walletHolding($0, of: probe) != nil }
+    }
+
+    /// tza accounts Signet made in this directory that no alias names any more (forgotten):
+    /// their records are kept, and Add address brings one back.
+    var forgottenTzaRecords: [TzaAccount] {
+        let named = Set(allWallets.map(\.address))
+        return tzaAccountRecords.values.filter { !named.contains($0.address) }.sorted { $0.alias < $1.alias }
+    }
+
+    /// Whether the selected account is a tza account of the user's (not a watched address).
+    var canPrintTzaAccountSheet: Bool { selectedWallet.map { $0.address.isTza && $0.keyKind == .keyring } ?? false }
+
+    /// The printed account sheet of the selected tza account: Signet's record (salt, chain,
+    /// initial keyring), and from the node whether it is set up and its keyring now.
+    func tzaAccountSheet() async throws -> TzaAccountSheet {
+        guard let wallet = selectedWallet, wallet.address.isTza else { throw TzaError.unknown(selectedWallet?.alias ?? "") }
+        let context = operationContext(for: wallet)
+        let record = tzaRecord(for: wallet)
+        let state = try? await currentChain.accountUpgradeState(for: wallet.address)
+        guard operationContext(for: wallet) == context else { throw WalletError.contextChanged }
+        let current = state?.isStateful == true ? state?.keyring : nil
+        let keys = current ?? record?.keys ?? []
+        func holder(_ key: KeyringKey) -> String? {
+            if key.isRescueKey { return allWallets.first { $0.publicKey == key.publicKey && [.unencrypted, .encrypted].contains($0.keyKind) }?.alias }
+            return walletHolding(key, of: wallet)?.alias
+        }
+        return TzaAccountSheet(
+            alias: wallet.alias, address: wallet.address, network: record?.network ?? network.name,
+            chainID: record?.chainID ?? state?.chainID, salt: record?.salt,
+            isSetUp: state.map(\.isStateful),
+            keys: keys.map { .init(name: $0.name, scheme: $0.schemeName, publicKey: $0.publicKey, holder: holder($0)) },
+            keysAreCurrent: current != nil)
+    }
+}

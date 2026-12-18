@@ -328,6 +328,44 @@ enum RecoverySheetPrinter {
         return data as Data
     }
 
+    /// Pages drawn as views into PDF data, one page each.
+    static func pdfData(pages: [AnyView], paperSize: CGSize) -> Data {
+        let data = NSMutableData()
+        var box = CGRect(origin: .zero, size: paperSize)
+        guard let consumer = CGDataConsumer(data: data as CFMutableData),
+              let context = CGContext(consumer: consumer, mediaBox: &box, nil)
+        else { return Data() }
+        for page in pages {
+            let renderer = ImageRenderer(content: page)
+            renderer.proposedSize = ProposedViewSize(paperSize)
+            renderer.render { _, draw in
+                context.beginPDFPage(nil)
+                draw(context)
+                context.endPDFPage()
+            }
+        }
+        context.closePDF()
+        return data as Data
+    }
+
+    /// Shows the print panel for PDF pages made for the paper size in use.
+    static func print(jobTitle: String, from window: NSWindow? = NSApp.keyWindow, pages: (CGSize) -> Data) {
+        let info = NSPrintInfo.shared.copy() as! NSPrintInfo
+        info.topMargin = 0
+        info.bottomMargin = 0
+        info.leftMargin = 0
+        info.rightMargin = 0
+        guard let document = PDFDocument(data: pages(info.paperSize)),
+              let operation = document.printOperation(for: info, scalingMode: .pageScaleDownToFit, autoRotate: false)
+        else { return }
+        operation.jobTitle = jobTitle
+        if let window {
+            operation.runModal(for: window, delegate: nil, didRun: nil, contextInfo: nil)
+        } else {
+            operation.run()
+        }
+    }
+
     /// Shows the print panel for the sheet, attached to `window` when there is one.
     static func print(_ sheet: RecoverySheet, from window: NSWindow? = NSApp.keyWindow) {
         let info = NSPrintInfo.shared.copy() as! NSPrintInfo

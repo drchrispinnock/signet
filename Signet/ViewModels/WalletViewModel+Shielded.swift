@@ -205,7 +205,8 @@ extension WalletViewModel {
     /// The Shield item: shielded transactions on with known services, and an account we can sign for.
     var canShield: Bool {
         guard network.canShield, let wallet = selectedWallet else { return false }
-        return wallet.keyKind.canSign && !wallet.address.isContract
+        // A tza account signs by name, which the shielded deposit path does not do yet.
+        return wallet.keyKind.canSign && !wallet.address.isContract && !wallet.address.isTza
     }
 
     /// Whether the operator's access token is on file for `base`'s shielded wallets.

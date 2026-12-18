@@ -81,6 +81,76 @@ struct TzaAccountTests {
         #expect(source == account.address && keyName == "default")
 
         await #expect(throws: TzaError.alreadyCreated) { try await model.prepareInitTza(account) }
+
+        // Replacing the rescue key: a new SLH-DSA key, stored first, then `%set_keys` with the
+        // proofs kept from the creation and the new key's own.
+        let replacing = try await model.prepareReplaceRescueKey(rescuePassword: nil)
+        #expect(replacing.madeKey && replacing.keyAlias == "Vault (Rescue 2)")
+        let newRescue = try #require(model.wallets.first { $0.alias == "Vault (Rescue 2)" })
+        guard case .setKeys(let keys) = replacing.call else { Issue.record("expected set_keys"); return }
+        #expect(keys.map(\.name) == ["default", "rescue_key"] && keys.last?.publicKey == newRescue.publicKey)
+        _ = try await model.performNamedCall(replacing, passphrase: "correct horse")
+        #expect(model.knownKeyring(for: account)?.last?.publicKey == newRescue.publicKey)
+        #expect(model.rescueKeyHolder(of: account)?.id == newRescue.id)
+        let exported = try await model.exportSecretKey(of: newRescue, passphrase: nil)
+        #expect(exported.clear.hasPrefix("SLsk"))
+
+        // The printed account sheet: the keyring now, who holds each key, no secret.
+        let sheet = try await model.tzaAccountSheet()
+        #expect(sheet.isSetUp == true && sheet.keysAreCurrent && sheet.salt == record.salt)
+        #expect(sheet.keys.map(\.holder) == ["Vault (default)", "Vault (Rescue 2)"])
+    }
+
+    @Test func addsTzaAddressesAndRestoresForgottenAccounts() async throws {
+        let (model, _, store) = try await model()
+        let account = try await model.makeTzaAccount(alias: "Kept", defaultScheme: .tz1, passphrase: nil, rescuePassphrase: nil)
+        model.select(account)
+        try await model.forgetSelectedWallet(passphrase: nil)
+        #expect(!model.wallets.contains { $0.address == account.address })
+        #expect(model.forgottenTzaRecords.map(\.address) == [account.address], "its record is kept")
+
+        // Added again, it is the user's own: Signet made it here.
+        try await model.addWatchOnlyWallet(alias: "Kept", address: account.address.value)
+        #expect(model.selectedWallet?.address == account.address && model.selectedWallet?.keyKind == .keyring)
+        #expect(model.forgottenTzaRecords.isEmpty)
+
+        // Someone else's tza account is watched: in `contracts`, but holding no key.
+        let other = try await MockChainService().tzaAddress(keys: [KeyringKey(name: "default", publicKey: "edpkOther")], salt: "00")
+        try await model.addWatchOnlyWallet(alias: "Theirs", address: other.value)
+        #expect(try store.loadContracts().contains { $0.address == other })
+        let theirs = try #require(model.wallets.first { $0.address == other })
+        #expect(theirs.keyKind == .none && !theirs.keyKind.canSign)
+        model.select(theirs)
+        #expect(!model.canPrintTzaAccountSheet)
+        try await model.forgetSelectedWallet(passphrase: nil)
+        #expect(!model.wallets.contains { $0.address == other })
+    }
+
+    @Test func leavesKeysOfStatefulAccountsOutWhereTheyAreNotUsed() async throws {
+        let (model, _, _) = try await model()
+        defer { UserDefaults.standard.removeObject(forKey: TzaVisibility.key) }
+        UserDefaults.standard.removeObject(forKey: TzaVisibility.key)
+        _ = try await model.makeTzaAccount(alias: "Member", defaultScheme: .tz1, passphrase: nil, rescuePassphrase: nil)
+        let defaultKey = try #require(model.wallets.first { $0.alias == "Member (default)" })
+        let rescueKey = try #require(model.wallets.first { $0.alias == "Member (Rescue)" })
+        // Elsewhere the rescue key has never been seen; the default key holds tez there.
+        MockChainService.unseenAccounts.insert(rescueKey.address)
+        defer { MockChainService.unseenAccounts.remove(rescueKey.address) }
+
+        model.switchNetwork(to: .shadownet)
+        #expect(model.wallets.contains { $0.id == rescueKey.id }, "listed until the node has said")
+        await model.checkMemberKeys()
+        #expect(!model.wallets.contains { $0.id == rescueKey.id }, "not used on Shadownet")
+        #expect(model.wallets.contains { $0.id == defaultKey.id }, "in use on Shadownet as an account of its own")
+
+        UserDefaults.standard.set(false, forKey: TzaVisibility.key)
+        model.tzaVisibilityRevision += 1
+        #expect(model.wallets.contains { $0.id == rescueKey.id }, "the setting off lists everything")
+        UserDefaults.standard.removeObject(forKey: TzaVisibility.key)
+        model.tzaVisibilityRevision += 1
+
+        model.switchNetwork(to: .weeklynet)
+        #expect(model.wallets.contains { $0.id == rescueKey.id }, "its own network")
     }
 
     @Test func refusesTakenNamesAndShortPasswords() async throws {

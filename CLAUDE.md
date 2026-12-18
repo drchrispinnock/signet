@@ -451,15 +451,34 @@ automatic download is off by default. The updater is not started under the test 
   estimates the `init_account`; `createTza` sends it signed by `default` (the bridge's
   `src/tza.js`, `estimateInitTza` / `sendInitTza`, a signing call, approved limits) and reads
   the keyring. Baking is not offered for a tza account (bakers are key hashes). Balances come
-  from the node directly (`staked_balance` answers `null`). "Show tza accounts only on their
-  own network" (`TzaVisibility`, UserDefaults `tzaOnOwnNetworkOnly`, on by default,
-  Experimental Features) leaves a recorded tza account out of `wallets` on other networks.
+  from the node directly (`staked_balance` answers `null`). "Only show stateful accounts on
+  their own network" (`TzaVisibility`, UserDefaults `tzaOnOwnNetworkOnly`, on by default,
+  Experimental Features) leaves a recorded tza account out of `wallets` on other networks, and
+  the keys of stateful accounts too (`keyringMemberships`: tza records and keyrings read by
+  network name, kept proofs by chain id; an account's own key is not a member of it) unless the
+  node in use says the key is in use there (`checkMemberKeys`, on every refresh: a balance or a
+  revealed key, cached in `memberKeyUse` per network and node; unasked or unanswered stays
+  listed). Upgraded tz1–tz4 accounts are always listed. Add address takes a tza address
+  (`contracts`, as octez-client keeps it): the user's own account (`.keyring`) when Signet has
+  its record or holds a key of the keyring the node reports (`ownsTzaAccount`), else watched
+  (`AppState.watchedTza`, shown as `.none`); the sheet lists forgotten tza accounts (records
+  outlive Forget, `forgottenTzaRecords`) with Restore. "Print Account Sheet…" (both menus after
+  Keys…, `canPrintTzaAccountSheet`; `TzaAccountSheetPage`) prints the address with a QR code,
+  network, set-up status, salt and keyring with holders, no secret. In Keys… the rescue key's
+  row has Export… (`ExportKeySheet(model:wallet:)`, `exportSecretKey(of:)`) and Replace…
+  (`prepareReplaceRescueKey`: a new `<alias> (Rescue n)` stored first, or an unsent attempt's
+  reused, then `%set_keys` through `prepareSetKeys`, which Make Default shares). Shielding is
+  not offered for a tza account.
   octez.js patch 0004 makes `init_account` Vienna's (`initial_keyring` with proofs, no
   `bls_proofs` or `set_rescue_key`, signed by name with the committed keyring's hash). Live on
   Viennanet: `tzaN71Ws…` (Ed25519 default, `opRLo54x…`, now in octez.js's fixtures and
   `test/tza.cjs`) and, through the bridge, `tzaM2pSj…` (ML-DSA-44 default, `oohzW9nz…`; fee
   0.0148 tez, storage 0.354 tez) then a send by its ML-DSA key (`ooqi8VtJ…`).
-  `TzaAccountTests` (mock). "Create proof
+  `TzaAccountTests` (mock). "Create consensus key proof…" (both menus after Create proof of
+  possession, `canProveConsensusKey`: a tz1–tz4 account whose key Signet holds in software;
+  `ConsensusKeyProofSheet`) asks for the baker's address and shows the Vienna proof
+  (`consensusKeyProof(by:forBaker:)`) with Copy, as `octez-client create consensus key proof
+  for <key> and delegate <baker>`; on a network before Vienna it says so. "Create proof
   of possession…" (both menus, after Export secret key, shown by `canProveSelectedKey`: a tz4
   account with a clear or encrypted key; Taquito's Ledger signer cannot make one) opens
   `ProofOfPossessionSheet`, which asks the password for an encrypted key, calls

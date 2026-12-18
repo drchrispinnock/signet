@@ -173,7 +173,8 @@ struct TezosClientStore: WalletStore {
 
     func addWatchOnly(_ wallet: Wallet) throws {
         // A KT1 belongs in `contracts`: octez-client refuses to read `public_key_hashs` if one is in there.
-        if wallet.address.isContract {
+        // A tza address is kept in `contracts` too, as octez-client keeps one.
+        if wallet.address.isContract || wallet.address.isTza {
             try addContract(MultisigContract(alias: wallet.alias, address: wallet.address))
             return
         }

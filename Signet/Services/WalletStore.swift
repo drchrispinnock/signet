@@ -88,7 +88,8 @@ final class InMemoryWalletStore: WalletStore, @unchecked Sendable {
     }
 
     func addWatchOnly(_ wallet: Wallet) throws {
-        if wallet.address.isContract {
+        // A tza address is kept in `contracts` too, as octez-client keeps one.
+        if wallet.address.isContract || wallet.address.isTza {
             try addContract(MultisigContract(alias: wallet.alias, address: wallet.address))
             return
         }

@@ -337,11 +337,19 @@ struct OperationsMenuItems: View {
             if model.canProveSelectedKey {
                 Button("Create proof of possession…") { model.isPresentingProofOfPossession = true }
             }
+            if model.canProveConsensusKey {
+                Button("Create consensus key proof…") { model.isPresentingConsensusKeyProof = true }
+            }
             if model.canUpgradeSelectedAccount {
                 Button("Upgrade to stateful account…") { model.isPresentingUpgrade = true }
             }
             if model.canManageSelectedKeyring {
                 Button("Keys…") { model.isPresentingKeyring = true }
+            }
+            if model.canPrintTzaAccountSheet {
+                Button("Print Account Sheet…") {
+                    Task { if let sheet = try? await model.tzaAccountSheet() { TzaAccountSheetPage.print(sheet) } }
+                }
             }
             Divider()
             Button("Add address…") { model.isPresentingAddAddress = true }

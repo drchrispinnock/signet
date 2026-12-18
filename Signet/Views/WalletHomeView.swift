@@ -46,6 +46,9 @@ struct WalletHomeView: View {
         .sheet(isPresented: $model.isPresentingExportKey) {
             ExportKeySheet(model: model)
         }
+        .sheet(isPresented: $model.isPresentingConsensusKeyProof) {
+            ConsensusKeyProofSheet(model: model)
+        }
         .sheet(isPresented: $model.isPresentingProofOfPossession) {
             ProofOfPossessionSheet(model: model)
         }

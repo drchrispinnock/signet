@@ -89,7 +89,17 @@ final class WalletViewModel {
         // A tza account Signet made lives on one network: elsewhere it is left out (TzaVisibility).
         get {
             _ = tzaVisibilityRevision
-            return (storedWallets + sessionWallets).filter { !isTzaElsewhere($0) }
+            let watched = Set(state.watchedTza ?? [])
+            let all = (storedWallets + sessionWallets).map { wallet in
+                // A tza address in the address book holds no key of its keyring.
+                guard wallet.address.isTza, watched.contains(wallet.address.value) else { return wallet }
+                var entry = wallet
+                entry.keyKind = .none
+                return entry
+            }
+            guard TzaVisibility.isOn else { return all }
+            let hiddenKeys = memberKeysElsewhere(in: all)
+            return all.filter { !isTzaElsewhere($0) && !hiddenKeys.contains($0.id) }
         }
         set { storedWallets = newValue.filter { !$0.isSessionOnly } }
     }
@@ -229,6 +239,13 @@ final class WalletViewModel {
     /// remote signer holds (octez-signer makes it on request): the proof is the key's signature
     /// over its own public key, and Taquito's Ledger signer cannot make one.
     var canProveSelectedKey: Bool { selectedWallet?.scheme == .tz4 && (canExportSelectedKey || selectedWallet?.remoteSigner != nil) }
+    /// Create consensus key proof is for a tz1–tz4 account whose key Signet holds in software:
+    /// the bridge signs Vienna's proof with it (a Ledger or remote signer makes it where it lives).
+    var canProveConsensusKey: Bool {
+        guard let wallet = selectedWallet, !wallet.address.isTza, [.tz1, .tz2, .tz3, .tz4].contains(wallet.scheme) else { return false }
+        return Self.canProveConsensusKey(wallet)
+    }
+    var isPresentingConsensusKeyProof = false
     var isPresentingGovernance = false
     var isPresentingBridge = false
     var isPresentingMoveAssets = false
@@ -279,6 +296,11 @@ final class WalletViewModel {
     var isPresentingTzaSetup = false
     /// Bumped when Settings changes `TzaVisibility`, so the account list is drawn again.
     var tzaVisibilityRevision = 0
+    /// Keys of stateful accounts on other networks, checked on a network's node: whether each is
+    /// in use there (a balance or a revealed key), by "<network>|<node>|<address>".
+    var memberKeyUse: [String: Bool] = [:]
+    /// Every account, before stateful accounts and keys of other networks are left out.
+    var allWallets: [Wallet] { storedWallets + sessionWallets }
     /// The keyrings of stateful accounts as last read (`AccountUpgradeState`), by network, node
     /// and account (`keyringKey`): how `signingKey(for:)` and the account menu find an account's
     /// keys.
@@ -998,6 +1020,7 @@ final class WalletViewModel {
         async let evmAlias: Void = refreshLinkedEVMAddress()
         async let upgradeState: Void = refreshAccountUpgradeState()
         async let keyrings: Void = checkKeyrings()
+        async let memberKeys: Void = checkMemberKeys()
 
         struct Snapshot {
             var tezBalance: TezBalance?
@@ -1045,6 +1068,7 @@ final class WalletViewModel {
         await evmAlias
         await upgradeState
         await keyrings
+        await memberKeys
         // Publish only into the context the load was started for.
         guard currentContext == mine else { return }
         isLoading = false
@@ -1177,7 +1201,7 @@ final class WalletViewModel {
             kind = .encrypted
         }
         guard walletDirectoryRevision == revision else { throw WalletError.directoryChanged }
-        guard !wallets.contains(where: { $0.alias == alias }) else { throw WalletError.aliasExists(alias) }
+        guard !allWalletAliases.contains(alias) else { throw WalletError.aliasExists(alias) }
         let wallet = Wallet(alias: alias, address: Address(material.address), scheme: scheme, publicKey: material.publicKey, keyKind: kind)
         try store.add(wallet, secretKey: secretKey)
         storedWallets = (try? store.load()) ?? storedWallets + [wallet]
@@ -1211,6 +1235,14 @@ final class WalletViewModel {
         persistState()
     }
 
+    /// Marks a tza address as watch-only (an address book entry), or as the user's own.
+    func setTzaWatched(_ address: Address, _ watched: Bool) {
+        var all = Set(state.watchedTza ?? [])
+        if watched { all.insert(address.value) } else { all.remove(address.value) }
+        state.watchedTza = all.isEmpty ? nil : all.sorted()
+        persistState()
+    }
+
     /// Every alias in the wallet, accounts hidden on this network included.
     var allWalletAliases: Set<String> { Set((storedWallets + sessionWallets).map(\.alias)) }
 
@@ -1231,6 +1263,9 @@ final class WalletViewModel {
     func cachedKeyringProof(chainID: String, account: Address, publicKey: String) -> String? {
         state.keyringProofs?["\(chainID)|\(account.value)|\(publicKey)"]
     }
+
+    /// "<chain id>|<account>|<public key>" of every proof Signet keeps.
+    var keyringProofKeys: [String] { Array((state.keyringProofs ?? [:]).keys) }
 
     func rememberKeyringProof(_ proof: String, chainID: String, account: Address, publicKey: String) {
         var all = state.keyringProofs ?? [:]
@@ -1273,7 +1308,7 @@ final class WalletViewModel {
             kind = .encrypted
         }
         guard walletDirectoryRevision == revision else { throw WalletError.directoryChanged }
-        let alias = StatefulAccount.rescueAlias(for: account.alias, taken: Set(wallets.map(\.alias)))
+        let alias = StatefulAccount.rescueAlias(for: account.alias, taken: allWalletAliases)
         let wallet = Wallet(alias: alias, address: Address(material.address), scheme: .tz6, publicKey: material.publicKey, keyKind: kind)
         try store.add(wallet, secretKey: secretKey)
         storedWallets = (try? store.load()) ?? storedWallets + [wallet]
@@ -1285,7 +1320,9 @@ final class WalletViewModel {
     /// be unlocked with `passphrase` first, so a key cannot be thrown away by someone who does not
     /// know its password. Earlier backups keep their copies.
     func forgetSelectedWallet(passphrase: String?) async throws {
-        guard let wallet = selectedWallet else { throw WalletError.emptyAlias }
+        guard let selected = selectedWallet else { throw WalletError.emptyAlias }
+        // The entry as the store has it (a watched tza address is shown watch-only).
+        let wallet = storedWallets.first { $0.id == selected.id && $0.address == selected.address } ?? selected
         if wallet.isSessionOnly {
             try await forgetSessionWallet(wallet, passphrase: passphrase)
             return
@@ -1303,6 +1340,7 @@ final class WalletViewModel {
         guard walletDirectoryRevision == revision else { throw WalletError.directoryChanged }
         try store.remove(wallet, matching: snapshot)
         passphraseCache.forget(wallet.address)
+        if wallet.address.isTza { setTzaWatched(wallet.address, false) }
         wallets = (try? store.load()) ?? wallets.filter { $0.id != wallet.id }
         selectAfterRemoval()
         await backUp()
@@ -1345,6 +1383,12 @@ final class WalletViewModel {
     /// surfaces as `ChainError.wrongPassphrase`.
     func exportSecretKey(passphrase: String?) async throws -> ExportedKey {
         guard let wallet = selectedWallet else { throw WalletError.emptyAlias }
+        return try await exportSecretKey(of: wallet, passphrase: passphrase)
+    }
+
+    /// `wallet`'s secret key, as `exportSecretKey(passphrase:)` gives the selected account's
+    /// (Keys… exports a stateful account's rescue key with it).
+    func exportSecretKey(of wallet: Wallet, passphrase: String?) async throws -> ExportedKey {
         guard let stored = try softwareSecret(for: wallet) else { throw SendViewModel.SendError.noSecretKey }
         switch wallet.keyKind {
         case .unencrypted:
@@ -1466,8 +1510,16 @@ final class WalletViewModel {
         guard !wallets.contains(where: { $0.alias == name }) else { throw WalletError.aliasExists(name) }
         if let existing = wallets.first(where: { $0.address == address }) { throw WalletError.addressExists(existing.alias) }
 
-        let wallet = Wallet(alias: name, address: address, keyKind: .none)
+        // A tza address is the user's own stateful account when Signet made it here or holds a
+        // key of its keyring; otherwise it is watched (`watchedTza`).
+        let revision = walletDirectoryRevision
+        let own = address.isTza ? await ownsTzaAccount(address) : false
+        guard walletDirectoryRevision == revision else { throw WalletError.directoryChanged }
+        guard !wallets.contains(where: { $0.alias == name }) else { throw WalletError.aliasExists(name) }
+        if let existing = wallets.first(where: { $0.address == address }) { throw WalletError.addressExists(existing.alias) }
+        let wallet = Wallet(alias: name, address: address, keyKind: own ? .keyring : .none)
         try walletStore.addWatchOnly(wallet)
+        if address.isTza { setTzaWatched(address, !own); keyringsContext = nil }
         wallets = (try? walletStore.load()) ?? wallets + [wallet]
         select(wallet)
         await backUp()
@@ -1824,10 +1876,17 @@ final class WalletViewModel {
     /// consensus or companion key.
     func consensusKeyProof(by keyWallet: Wallet, passphrase: String?) async throws -> String {
         guard let baker = selectedWallet else { throw SendViewModel.SendError.noSecretKey }
+        return try await consensusKeyProof(by: keyWallet, forBaker: baker.address, passphrase: passphrase)
+    }
+
+    /// Vienna's proof, by `keyWallet`'s key, that `baker` may set it as its consensus or
+    /// companion key on the chain in use, as `octez-client create consensus key proof for <key>
+    /// and delegate <baker>` makes it (Create consensus key proof…).
+    func consensusKeyProof(by keyWallet: Wallet, forBaker baker: Address, passphrase: String?) async throws -> String {
         guard Self.canProveConsensusKey(keyWallet), let signer = try plainSigningKey(for: keyWallet, passphrase: passphrase) else {
             throw SendViewModel.SendError.noSecretKey
         }
-        return try await chain.consensusKeyProof(signer: signer, delegate: baker.address)
+        return try await chain.consensusKeyProof(signer: signer, delegate: baker)
     }
 
     /// Checks a pasted proof for `publicKey` against the selected account (the baker) and this

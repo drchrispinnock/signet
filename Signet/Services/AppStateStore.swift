@@ -42,6 +42,9 @@ struct AppState: Codable, Equatable, Sendable {
     /// The tza accounts Signet made, by address, from the moment their keys were made: what
     /// finishing an interrupted creation needs, and on which network each account lives.
     var tzaAccounts: [String: TzaAccount]?
+    /// tza addresses added to the address book: watch-only, though `contracts` names them like
+    /// the user's own tza accounts.
+    var watchedTza: [String]?
 }
 
 extension AppState {

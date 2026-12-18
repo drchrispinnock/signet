@@ -317,6 +317,19 @@ extension WalletViewModel {
             if let keepOldAs, keyring.contains(where: { $0.name == keepOldAs }) { throw KeyringError.nameTaken(keepOldAs) }
             throw KeyringError.badName
         }
+        return try await prepareSetKeys(newKeys, of: wallet, state: state, keyring: keyring, passwords: passwords, context: context)
+    }
+
+    /// Estimates replacing `wallet`'s keyring with `newKeys` (`%set_keys`), each key proving
+    /// possession: a proof Signet made before (kept since), or one made now by the key, whose
+    /// password comes from `passwords` (by wallet id) when it is encrypted and not remembered.
+    func prepareSetKeys(_ newKeys: [KeyringKey], of wallet: Wallet, state: AccountUpgradeState, keyring: [KeyringKey],
+                        passwords: [String: String], context: BridgeContext,
+                        keyAlias: String? = nil, madeKey: Bool = false) async throws -> NamedCallEstimate {
+        let chain = currentChain
+        let stillHere = { [weak self] in
+            guard let self, self.operationContext(for: wallet) == context else { throw WalletError.contextChanged }
+        }
         guard let signing = keyringChangeSigner(of: wallet) else { throw KeyringError.cannotSign }
 
         // Which keys prove possession now, and which passwords that needs.
@@ -352,7 +365,56 @@ extension WalletViewModel {
         let call = NamedCall.setKeys(proven)
         let estimate = try await chain.estimateNamedCall(call, from: wallet.address, keyName: signing.key.name, signingPublicKey: signing.key.publicKey)
         try stillHere()
-        return NamedCallEstimate(estimate: estimate, call: call, keyName: signing.key.name, signer: signing.wallet, context: context, keyAlias: nil, madeKey: false)
+        return NamedCallEstimate(estimate: estimate, call: call, keyName: signing.key.name, signer: signing.wallet, context: context, keyAlias: keyAlias, madeKey: madeKey)
+    }
+
+    // MARK: The rescue key
+
+    /// The wallet entry holding the rescue key of `account`'s keyring (as last read), if Signet
+    /// holds it in software.
+    func rescueKeyHolder(of account: Wallet) -> Wallet? {
+        guard let key = knownKeyring(for: account)?.first(where: \.isRescueKey) else { return nil }
+        return allWallets.first { $0.publicKey == key.publicKey && [.unencrypted, .encrypted].contains($0.keyKind) }
+    }
+
+    /// An SLH-DSA key an earlier, unsent replacement made for `account`: stored as its rescue
+    /// key, in no keyring Signet knows of. SLH-DSA is stateless, so using it again is safe.
+    private func unsentRescueKey(of account: Wallet, current: String?) -> Wallet? {
+        let memberships = keyringMemberships()
+        return allWallets.first { wallet in
+            wallet.alias.hasPrefix("\(account.alias) (Rescue") && wallet.isSLHDSAKey && wallet.publicKey != current
+                && [.unencrypted, .encrypted].contains(wallet.keyKind) && wallet.publicKey.map { memberships[$0] == nil } == true
+        }
+    }
+
+    /// Estimates replacing the selected account's rescue key: a new SLH-DSA key, stored as
+    /// `<account> (Rescue n)` before anything is signed (with `rescuePassword` when given), or
+    /// the key an unsent attempt made; then `%set_keys` with every key as it is and the new
+    /// rescue key, each proving possession (`prepareSetKeys`).
+    func prepareReplaceRescueKey(rescuePassword: String?, passwords: [String: String] = [:]) async throws -> NamedCallEstimate {
+        guard let wallet = selectedWallet else { throw KeyringError.notStateful }
+        let context = operationContext(for: wallet)
+        let state = try await currentChain.accountUpgradeState(for: wallet.address)
+        guard operationContext(for: wallet) == context else { throw WalletError.contextChanged }
+        guard state.isStateful, let keyring = state.keyring else { throw KeyringError.notStateful }
+        remember(state, for: wallet)
+        guard keyringChangeSigner(of: wallet) != nil else { throw KeyringError.cannotSign }
+        let current = state.rescuePublicKey
+        var passwords = passwords
+        let rescue: Wallet
+        let made: Bool
+        if let earlier = unsentRescueKey(of: wallet, current: current) {
+            rescue = earlier
+            made = false
+        } else {
+            rescue = try await storeRescueKey(for: wallet, passphrase: rescuePassword)
+            made = true
+            if let rescuePassword { passwords[rescue.id] = rescuePassword }
+        }
+        guard operationContext(for: wallet) == context, let publicKey = rescue.publicKey else { throw WalletError.contextChanged }
+        let newKeys = keyring.map { $0.isRescueKey ? KeyringKey(name: $0.name, publicKey: publicKey) : $0 }
+        return try await prepareSetKeys(newKeys, of: wallet, state: state, keyring: keyring, passwords: passwords, context: context,
+                                        keyAlias: rescue.alias, madeKey: made)
     }
 
     /// Signs the prepared change with its key and the approved limits (S14), waits for its block

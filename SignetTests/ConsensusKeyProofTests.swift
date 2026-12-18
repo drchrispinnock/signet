@@ -61,6 +61,21 @@ struct ConsensusKeyProofTests {
             try await model.checkPastedConsensusKeyProof("old proof edsigMockConsensusKeyProof", publicKey: key.publicKey!)
         }
     }
+
+    /// "Create consensus key proof…": the selected account's key, for a baker typed in.
+    @Test func createsAProofForAnyBaker() async throws {
+        let key = Wallet(alias: "Consensus", address: Address("tz1TEiGT883b5GzoZ4zzjGtRWsKn3UvqdXJK"), scheme: .tz1, publicKey: "edpkvPb2LKtv9bt23HPrPSS3x93nK1xBsdeumtmP9XF6avbng4MoLw", keyKind: .unencrypted)
+        let watched = Wallet(alias: "Watched", address: Address("tz1aZdzC9xfjR4Yztm9MDDfnsEgGQCm1dj8Y"), keyKind: .none)
+        let store = InMemoryWalletStore()
+        try store.add(key, secretKey: "edsk3QoqBuvdamxouPhin7swCvkQNgq4jP5KZPbwWNnwdZpSpJiEbq")
+        try store.addWatchOnly(watched)
+        let model = WalletViewModel(wallets: [key, watched], chain: MockChainService(), walletStore: store)
+        model.select(key)
+        #expect(model.canProveConsensusKey)
+        #expect(try await model.consensusKeyProof(by: key, forBaker: watched.address, passphrase: nil) == "edsigMockConsensusKeyProof")
+        model.select(watched)
+        #expect(!model.canProveConsensusKey, "no key in Signet")
+    }
 }
 
 /// Live on Viennanet: a fresh tz1 baker sets a tz1 consensus key and a tz4 companion key, each

@@ -9,7 +9,7 @@ struct KeyringSheet: View {
     @Bindable var model: WalletViewModel
     @Environment(\.dismiss) private var dismiss
 
-    enum Step: Equatable { case list, preparing, chooseDefault(String), confirm, sending, done(hash: String, level: Int) }
+    enum Step: Equatable { case list, preparing, chooseDefault(String), replaceRescue, confirm, sending, done(hash: String, level: Int) }
 
     @State private var step: Step = .list
     @State private var loading = true
@@ -28,6 +28,11 @@ struct KeyringSheet: View {
     @State private var proofPasswords: [String: String] = [:]
     @State private var proofWallets: [Wallet] = []
     @State private var preparingDefault = false
+    /// Replacing the rescue key: its password, and the rescue key to export.
+    @State private var protectRescue = false
+    @State private var rescuePassword = ""
+    @State private var rescueConfirm = ""
+    @State private var exportingRescue: Wallet?
 
     init(model: WalletViewModel) {
         self.model = model
@@ -73,6 +78,8 @@ struct KeyringSheet: View {
                 addSection
             case .chooseDefault(let name):
                 chooseDefault(name)
+            case .replaceRescue:
+                replaceRescue
             case .confirm:
                 if let prepared { confirm(prepared) }
             case .sending:
@@ -86,7 +93,8 @@ struct KeyringSheet: View {
         .padding(20)
         .frame(width: 600)
         .task { await reload() }
-        .onDisappear { passphrase = ""; keyPassword = ""; keyConfirm = ""; proofPasswords = [:] }
+        .onDisappear { passphrase = ""; keyPassword = ""; keyConfirm = ""; proofPasswords = [:]; rescuePassword = ""; rescueConfirm = "" }
+        .sheet(item: $exportingRescue) { held in ExportKeySheet(model: model, wallet: held) }
     }
 
     private var keyList: some View {
@@ -125,6 +133,21 @@ struct KeyringSheet: View {
                             }
                             .disabled(step != .list)
                             Button("Remove…") { Task { await prepareRemove(key.name) } }.disabled(step != .list)
+                        }
+                        if key.isRescueKey {
+                            if let held = model.rescueKeyHolder(of: wallet) {
+                                Button("Export…") { exportingRescue = held }
+                                    .help("Show the rescue key “\(held.alias)” and print its recovery sheet")
+                                    .disabled(step != .list)
+                            }
+                            if model.keyringChangeSigner(of: wallet) != nil {
+                                Button("Replace…") {
+                                    errorMessage = nil; protectRescue = model.network.isMainnet; rescuePassword = ""; rescueConfirm = ""
+                                    proofWallets = []; proofPasswords = [:]
+                                    step = .replaceRescue
+                                }
+                                .disabled(step != .list)
+                            }
                         }
                     }
                     .padding(.vertical, 2)
@@ -198,6 +221,10 @@ struct KeyringSheet: View {
                 LabeledContent("New keyring", value: keys.map(\.name).joined(separator: ", "))
                 ForEach(keys, id: \.name) { key in
                     LabeledContent(key.name, value: Keyring.schemeName(ofPublicKey: key.publicKey) + formerSuffix(key.publicKey))
+                }
+                if let alias = prepared.keyAlias {
+                    LabeledContent("New rescue key", value: "stored as “\(alias)”")
+                    if !prepared.madeKey { Text("The rescue key an earlier attempt made is used again.").font(.callout).foregroundStyle(.secondary) }
                 }
                 Text("The keyring is replaced as a whole, each key with its proof of possession. A key left out can no longer sign for this account.")
                     .font(.callout).foregroundStyle(.secondary)
@@ -287,6 +314,67 @@ struct KeyringSheet: View {
         }
     }
 
+    private var rescuePasswordProblem: String? {
+        guard protectRescue else { return nil }
+        if rescuePassword.count < WalletViewModel.minimumPassphraseLength { return "At least \(WalletViewModel.minimumPassphraseLength) characters." }
+        if rescuePassword != rescueConfirm { return "The passwords do not match." }
+        return nil
+    }
+
+    /// Replacing the rescue key: a new SLH-DSA key, stored first, then the keyring set again
+    /// with it in place of the old one (every key proving possession).
+    private var replaceRescue: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Replace the rescue key").font(.headline)
+            Text("Signet makes a new SLH-DSA rescue key, keeps it in the wallet directory, then sets the keyring again with it in place of the current one. The other keys stay as they are. Print the new key's recovery sheet once it is sent (Export…).")
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Form {
+                Toggle("Protect the new rescue key with a password", isOn: $protectRescue)
+                if protectRescue {
+                    SecureField("Rescue key password", text: $rescuePassword)
+                    SecureField("Confirm password", text: $rescueConfirm)
+                    if !rescuePassword.isEmpty, let problem = rescuePasswordProblem { Text(problem).font(.callout).foregroundStyle(.orange) }
+                }
+                if !proofWallets.isEmpty {
+                    Text("Every key of the new keyring proves possession again. These keys need their passwords:").font(.callout).foregroundStyle(.secondary)
+                    ForEach(proofWallets) { held in
+                        SecureField("Password for “\(held.alias)”", text: Binding(get: { proofPasswords[held.id] ?? "" }, set: { proofPasswords[held.id] = $0 }))
+                    }
+                }
+            }
+            .formStyle(.grouped)
+            .scrollDisabled(true)
+            .disabled(preparingDefault)
+            HStack {
+                if preparingDefault {
+                    ProgressView().controlSize(.small)
+                    Text("Making the key, proving possession and estimating…").font(.callout).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("Back") { proofPasswords = [:]; proofWallets = []; errorMessage = nil; step = .list }
+                Button("Continue…") { Task { await prepareReplaceRescue() } }
+                    .keyboardShortcut(.defaultAction)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(preparingDefault || rescuePasswordProblem != nil || proofWallets.contains { (proofPasswords[$0.id] ?? "").isEmpty })
+            }
+        }
+    }
+
+    private func prepareReplaceRescue() async {
+        errorMessage = nil
+        preparingDefault = true
+        defer { preparingDefault = false }
+        do {
+            prepared = try await model.prepareReplaceRescueKey(rescuePassword: protectRescue ? rescuePassword : nil, passwords: proofPasswords)
+            proofPasswords = [:]
+            step = .confirm
+        } catch WalletViewModel.KeyringAttemptError.passwordsNeeded(let wallets) {
+            proofWallets = wallets
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
     private var buttons: some View {
         HStack {
             Spacer()
@@ -301,7 +389,7 @@ struct KeyringSheet: View {
                 Button("Confirm") { Task { await send() } }
                     .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
                     .disabled(needsPassphrase && passphrase.isEmpty)
-            case .chooseDefault:
+            case .chooseDefault, .replaceRescue:
                 EmptyView()
             case .sending:
                 Button("Close", role: .cancel) { dismiss() }.disabled(true)

@@ -12,6 +12,7 @@ struct AddAddressSheet: View {
     @State private var errorMessage: String?
     @State private var isAdding = false
     @FocusState private var focus: Field?
+    @State private var forgotten: [TzaAccount] = []
 
     private enum Field { case alias, address }
 
@@ -39,7 +40,7 @@ struct AddAddressSheet: View {
                             .help("Name from the account's TzProfile")
                     }
                 }
-                TextField("Address", text: $address, prompt: Text("tz1… or KT1…"))
+                TextField("Address", text: $address, prompt: Text("tz1…, KT1… or tza…"))
                     .font(.body.monospaced())
                     .focused($focus, equals: .address)
                     .autocorrectionDisabled()
@@ -62,6 +63,8 @@ struct AddAddressSheet: View {
                                     Text(scheme.displayName).font(.caption).foregroundStyle(.tertiary)
                                 } else if trimmedAddress.isContract {
                                     Text("Smart contract").font(.caption).foregroundStyle(.tertiary)
+                                } else if trimmedAddress.isTza {
+                                    Text("Stateful account (tza)").font(.caption).foregroundStyle(.tertiary)
                                 }
                             }
                         } else if address.isEmpty {
@@ -74,9 +77,29 @@ struct AddAddressSheet: View {
                     }
                 }
 
-                Text("This only records the address. You can watch its balance and send to it, but not spend from it.")
+                Text(trimmedAddress.isTza
+                     ? "A stateful account is added as yours when Signet made it here or holds a key of its keyring (import the key first). Otherwise this only records the address: you can watch its balance and send to it, but not spend from it."
+                     : "This only records the address. You can watch its balance and send to it, but not spend from it.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
+
+                if !forgotten.isEmpty {
+                    Section("Forgotten stateful accounts") {
+                        ForEach(forgotten, id: \.address) { record in
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(record.alias)
+                                    Text("\(record.address.shortened()) · \(record.network)").font(.caption.monospaced()).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Button("Restore") { restore(record) }
+                                    .help("Fill in this account's address and name; Add brings it back as your account")
+                            }
+                        }
+                        Text("Signet keeps the record of a stateful account it made (its salt and keyring) when the account is forgotten.")
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
+                }
             }
             .formStyle(.grouped)
             .scrollDisabled(true)
@@ -100,6 +123,7 @@ struct AddAddressSheet: View {
         .onAppear {
             focus = .alias
             model.addAddressPrefill = nil
+            forgotten = model.forgottenTzaRecords
         }
         .task(id: address) {
             previewDomains = []
@@ -114,6 +138,12 @@ struct AddAddressSheet: View {
             // Offer the TzProfiles name as the alias when the user has not typed one yet.
             if let suggestedName, alias.trimmingCharacters(in: .whitespaces).isEmpty { alias = suggestedName }
         }
+    }
+
+    private func restore(_ record: TzaAccount) {
+        address = record.address.value
+        alias = model.allWalletAliases.contains(record.alias) ? "" : record.alias
+        focus = .alias
     }
 
     private func add() {
