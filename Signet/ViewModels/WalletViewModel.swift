@@ -1987,8 +1987,14 @@ extension WalletViewModel {
         case other(String)
     }
 
+    /// A pasted key, address or signature without any whitespace: none of them holds any, and
+    /// text copied from a terminal or a document can carry a line break where it wrapped.
+    nonisolated static func pastedToken(_ text: String) -> String {
+        String(text.unicodeScalars.filter { !CharacterSet.whitespacesAndNewlines.contains($0) })
+    }
+
     nonisolated static func keyFieldContent(_ text: String) -> KeyFieldContent {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = pastedToken(text)
         if trimmed.isEmpty { return .empty }
         if Self.isPublicKey(trimmed) { return .publicKey(trimmed) }
         let address = Address(trimmed)

@@ -259,7 +259,7 @@ struct BakingSheet: View {
     private var proofAvailable: Bool {
         guard proofNeeded else { return true }
         if let w = provingWallet { return !model.needsPassphrase(for: w) || !keyPassphrase.isEmpty }
-        return !pastedProof.trimmingCharacters(in: .whitespaces).isEmpty
+        return !WalletViewModel.pastedToken(pastedProof).isEmpty
     }
 
     private func keyPicker(_ role: KeyRole) -> some View {
@@ -384,7 +384,7 @@ struct BakingSheet: View {
                         ? try await model.consensusKeyProof(by: keyWallet, passphrase: password)
                         : try await model.proofOfPossession(for: keyWallet, passphrase: password)
                 } else {
-                    let pasted = pastedProof.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let pasted = WalletViewModel.pastedToken(pastedProof)
                     if everyKeyProves { try await model.checkPastedConsensusKeyProof(pasted, publicKey: publicKey) }
                     proof = pasted
                 }

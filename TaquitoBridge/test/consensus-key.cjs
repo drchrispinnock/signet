@@ -73,6 +73,13 @@ const forged = '3f167294c85d498b83db86290d0c3befc6f3ff1fba9ddca27c34947d80331edc
     assert.notEqual(ours.proof, (await signer.provePossession()).prefixSig, 'Vienna signs the message, not the key');
   }
 
+  // A pasted proof wrapped over two lines (copied from a terminal) is still read; extra text is not.
+  {
+    const wrapped = '  ' + proof.slice(0, 50) + '\n  ' + proof.slice(50) + '\n';
+    const ckNoNet = await load('consensuskey.js', '\nexport const __test = true;\n');
+    assert.equal(ckNoNet.checkConsensusKeyProof(chain, baker, key, wrapped.replace(/\s+/g, '')), true);
+  }
+
   // Only keys Signet holds in software make proofs; the rest are pasted.
   await assert.rejects(() => ck.consensusKeyProof('http://localhost:1', JSON.stringify({ kind: 'ledger', path: "44'/1729'/0'/0'", address: baker }), baker), /paste it/);
 

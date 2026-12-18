@@ -23,6 +23,14 @@ struct ConsensusKeyProofTests {
         #expect(TaquitoChainService.needsRawPath("xmpkSomething", nil))
     }
 
+    /// Text copied from a terminal can carry a line break where the terminal wrapped it.
+    @Test func pastedTextLosesItsWhitespace() {
+        let proof = "edsigtwW2uLYtMwgYi6QTtQdAa2K7jiWz99e7JELVbhxJiEapGUAzt1MnzgevWcCsuW9gq9ZvFRMZt3TCZ75ifSyXgqjc6CSTuV"
+        let wrapped = "  " + proof.prefix(50) + "\n  " + proof.dropFirst(50) + " \n"
+        #expect(WalletViewModel.pastedToken(wrapped) == proof)
+        #expect(WalletViewModel.keyFieldContent("edpkvPb2LKtv9bt23HPrPSS3x\n93nK1xBsdeumtmP9XF6avbng4MoLw") == .publicKey("edpkvPb2LKtv9bt23HPrPSS3x93nK1xBsdeumtmP9XF6avbng4MoLw"))
+    }
+
     @Test func wordsTheNodesRefusals() {
         #expect(ChainError.fromBridgeMessage("(permanent) proto.027-PtVienna.validate.operation.missing_consensus_key_proof") == .consensusKeyProofMissing)
         #expect(ChainError.fromBridgeMessage("(permanent) proto.027-PtVienna.validate.operation.incorrect_consensus_key_proof") == .consensusKeyProofIncorrect)

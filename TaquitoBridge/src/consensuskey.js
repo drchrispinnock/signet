@@ -56,7 +56,7 @@ export function checkConsensusKeyProof(chainId, delegate, publicKey, proof) {
  * read the whole request rather than say the proof is wrong.
  */
 export async function verifyConsensusKeyProof(rpcUrl, delegate, publicKey, proof) {
-  const text = typeof proof === "string" ? proof.trim() : "";
+  const text = typeof proof === "string" ? proof.replace(/\s+/g, "") : ""; // copied text may wrap
   let wellFormed = true;
   try { signatureBytes(text); } catch { wellFormed = false; }
   if (!wellFormed) return { valid: false, wellFormed };
