@@ -29,6 +29,10 @@ struct AppState: Codable, Equatable, Sendable {
     /// Set once Layer 2 has been switched on for the networks where it became the default
     /// (0.9.23); see `turnLayer2OnOnce()`.
     var layer2TurnedOnByDefault: Bool?
+    /// The key of a stateful account's keyring chosen to sign its layer 1 operations ("Signs
+    /// with"), as its public key, by "<network>|<address>"; only where another than the
+    /// account's own key was chosen.
+    var preferredSigningKeys: [String: String]?
 }
 
 extension AppState {

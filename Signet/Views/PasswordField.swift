@@ -10,12 +10,12 @@ struct PasswordField: View {
     var label: String? = nil
 
     var body: some View {
-        if let expires = model.rememberedPassphraseExpiry(for: wallet) {
+        if let expires = model.ownRememberedPassphraseExpiry(for: wallet) {
             LabeledContent(label ?? "Password for “\(wallet.alias)”") {
                 HStack(spacing: 8) {
                     Label("Remembered until \(expires.formatted(date: .omitted, time: .shortened))", systemImage: "key.fill")
                         .font(.callout).foregroundStyle(.secondary)
-                    Button("Forget") { model.forgetRememberedPassphrase(for: wallet) }.controlSize(.small)
+                    Button("Forget") { model.forgetOwnRememberedPassphrase(for: wallet) }.controlSize(.small)
                 }
             }
         } else {

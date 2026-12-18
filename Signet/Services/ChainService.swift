@@ -59,6 +59,15 @@ protocol ChainService: Sendable {
     func estimateAccountUpgrade(from wallet: Wallet, upgrade: AccountUpgrade) async throws -> TransferEstimate
     /// Signs and injects the upgrade with exactly the approved `limits` (S14).
     func sendAccountUpgrade(from wallet: Wallet, signer: SigningKey, upgrade: AccountUpgrade, limits: OperationLimits) async throws -> SentOperation
+    /// The proof, made by the key `signer` holds (one Signet holds itself), that the key may
+    /// enter `account`'s keyring on this chain; checked before it is returned.
+    func keyringProof(by signer: SigningKey, for account: Address) async throws -> String
+    /// Fee and limits for `call` from the stateful account `source`, signed by its key `keyName`
+    /// (whose public key is `signingPublicKey`).
+    func estimateNamedCall(_ call: NamedCall, from source: Address, keyName: String, signingPublicKey: String) async throws -> TransferEstimate
+    /// Signs `call` with the key `keyName` (`signer`, a `.stateful` key) and sends it with the
+    /// approved limits (S14).
+    func sendNamedCall(_ call: NamedCall, from source: Address, keyName: String, signer: SigningKey, limits: OperationLimits) async throws -> SentOperation
 
     // Etherlink bridge (0.9.1): a layer 1 deposit to the wallet's own account on the rollup.
     func estimateEtherlinkDeposit(from wallet: Wallet, amount: Decimal) async throws -> TransferEstimate
@@ -165,6 +174,9 @@ extension ChainService {
     func signAccountUpgrade(account: SigningKey, rescue: SigningKey) async throws -> AccountUpgrade { throw UpgradeError.notAvailable }
     func estimateAccountUpgrade(from wallet: Wallet, upgrade: AccountUpgrade) async throws -> TransferEstimate { throw UpgradeError.notAvailable }
     func sendAccountUpgrade(from wallet: Wallet, signer: SigningKey, upgrade: AccountUpgrade, limits: OperationLimits) async throws -> SentOperation { throw UpgradeError.notAvailable }
+    func keyringProof(by signer: SigningKey, for account: Address) async throws -> String { throw UpgradeError.notAvailable }
+    func estimateNamedCall(_ call: NamedCall, from source: Address, keyName: String, signingPublicKey: String) async throws -> TransferEstimate { throw UpgradeError.notAvailable }
+    func sendNamedCall(_ call: NamedCall, from source: Address, keyName: String, signer: SigningKey, limits: OperationLimits) async throws -> SentOperation { throw UpgradeError.notAvailable }
     func estimateEtherlinkWithdrawal(from wallet: Wallet, amount: Decimal) async throws -> TransferEstimate { throw ChainError.notALayer2Service }
     func sendEtherlinkWithdrawal(from wallet: Wallet, signer: SigningKey, amount: Decimal, limits: OperationLimits) async throws -> SentOperation { throw ChainError.notALayer2Service }
     func estimateEVMCall(from wallet: Wallet, call: EVMCall) async throws -> TransferEstimate { throw ChainError.notALayer2Service }

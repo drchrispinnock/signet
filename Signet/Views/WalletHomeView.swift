@@ -92,6 +92,7 @@ struct WalletHomeView: View {
         .sheet(isPresented: $model.isPresentingNetworks) { NetworksSheet(model: model) }
         .sheet(isPresented: $model.isPresentingShieldSettings) { ShieldSettingsSheet(model: model) }
         .sheet(isPresented: $model.isPresentingUpgrade) { UpgradeAccountSheet(model: model) }
+        .sheet(isPresented: $model.isPresentingKeyring) { KeyringSheet(model: model) }
         .sheet(isPresented: $model.isPresentingCreateMultisig) { CreateMultisigSheet(model: model) }
         .sheet(isPresented: $model.isPresentingAddMultisig) { AddMultisigSheet(model: model) }
         .sheet(isPresented: $model.isPresentingSignMultisig, onDismiss: { model.signMultisigPreset = nil }) { SignMultisigSheet(model: model) }

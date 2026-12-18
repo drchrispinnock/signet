@@ -535,7 +535,7 @@ extension WalletViewModel {
         let chain = currentChain
         let rollup = shieldedRollupFactory(config)
         let deposit = ShieldDeposit(ticketer: config.ticketer, rollup: config.rollupAddress, pubkeyHash: pool.pubkeyHash, amount: amount)
-        async let estimate = chain.estimateShieldDeposit(from: wallet, deposit: deposit)
+        async let estimate = chain.estimateShieldDeposit(from: estimating(wallet), deposit: deposit)
         async let fee = rollup.requiredTxFee(at: rollup.head())
         let result = ShieldEstimate(estimate: try await estimate, context: context, amount: amount, pool: pool, rollupFeeMutez: try await fee, producerFeeMutez: config.producerFeeMutez)
         guard bridgeContext == context else { throw WalletError.contextChanged }
@@ -1169,7 +1169,7 @@ extension WalletViewModel {
         guard try await rollup.cementedLevel() >= level else { throw ShieldedError.withdrawalNotReady("the rollup commitment covering it is not cemented yet (about 14 days after the unshield)") }
         let proof = try await rollup.outboxProof(outboxLevel: level, messageIndex: index)
         let execution = OutboxExecution(rollup: config.rollupAddress, cementedCommitment: proof.commitment, outputProof: proof.proof)
-        let estimate = try await currentChain.estimateOutboxExecution(from: wallet, execution: execution)
+        let estimate = try await currentChain.estimateOutboxExecution(from: estimating(wallet), execution: execution)
         guard bridgeContext == context else { throw WalletError.contextChanged }
         return WithdrawalExecutionEstimate(estimate: estimate, context: context, withdrawal: withdrawal, execution: execution)
     }

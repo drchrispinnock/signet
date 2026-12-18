@@ -124,13 +124,44 @@ struct MockChainService: ChainService {
 
     /// Accounts upgraded so far in this process, with their rescue keys.
     nonisolated(unsafe) static var upgradedAccounts: [Address: String] = [:]
+    /// Keys added to the keyrings of upgraded accounts, newest first (as `%add_key` puts them).
+    nonisolated(unsafe) static var addedKeys: [Address: [KeyringKey]] = [:]
+    /// The public keys of accounts as `accountUpgradeState` names their `default` key.
+    nonisolated(unsafe) static var defaultKeys: [Address: String] = [:]
+    /// Named calls sent so far, with the key that signed them.
+    nonisolated(unsafe) static var namedCalls: [(call: NamedCall, keyName: String)] = []
 
     func accountUpgradeState(for address: Address) async throws -> AccountUpgradeState {
         let rescue = Self.upgradedAccounts[address]
+        let added = Self.addedKeys[address] ?? []
         return AccountUpgradeState(
-            upgrader: StatefulAccount.upgrader, chainID: "NetXMockChainId1", authenticatorHash: rescue.map { _ in String(repeating: "ab", count: 32) },
-            keyring: rescue.map { [KeyringKey(name: StatefulAccount.defaultKeyName, publicKey: "edpkMock"), KeyringKey(name: StatefulAccount.rescueKeyName, publicKey: $0)] }
+            upgrader: StatefulAccount.upgrader, chainID: "NetXMockChainId1",
+            authenticatorHash: rescue.map { _ in String(repeating: added.isEmpty ? "ab" : String(format: "%02x", added.count), count: 32) },
+            keyring: rescue.map { added + [KeyringKey(name: StatefulAccount.defaultKeyName, publicKey: Self.defaultKeys[address] ?? "edpkMock"), KeyringKey(name: StatefulAccount.rescueKeyName, publicKey: $0)] }
         )
+    }
+
+    func keyringProof(by signer: SigningKey, for account: Address) async throws -> String {
+        guard case .secret(let key, let passphrase, _) = signer else { throw KeyringError.cannotSign }
+        if key.contains("esk"), passphrase != "correct horse" { throw ChainError.wrongPassphrase }
+        return "sigMockKeyringProof"
+    }
+
+    func estimateNamedCall(_ call: NamedCall, from source: Address, keyName: String, signingPublicKey: String) async throws -> TransferEstimate {
+        TransferEstimate(fee: Decimal(string: "0.0025")!, burn: 0, total: Decimal(string: "0.0025")!, gasLimit: 2400, storageLimit: 0,
+                         limits: OperationLimits(feeMutez: "2500", gasLimit: 2400, storageLimit: 0))
+    }
+
+    func sendNamedCall(_ call: NamedCall, from source: Address, keyName: String, signer: SigningKey, limits: OperationLimits) async throws -> SentOperation {
+        guard case .stateful(let inner, let account, let name) = signer, account == source, name == keyName else { throw KeyringError.cannotSign }
+        if case .secret(let key, let passphrase, _) = inner, key.contains("esk"), passphrase != "correct horse" { throw ChainError.wrongPassphrase }
+        Self.namedCalls.append((call, keyName))
+        switch call {
+        case .addKey(let name, let publicKey, _): Self.addedKeys[source, default: []].insert(KeyringKey(name: name, publicKey: publicKey), at: 0)
+        case .removeKey(let name): Self.addedKeys[source]?.removeAll { $0.name == name }
+        case .transfer: break
+        }
+        return SentOperation(hash: "ooMockNamedCall")
     }
 
     func signAccountUpgrade(account: SigningKey, rescue: SigningKey) async throws -> AccountUpgrade {
@@ -149,6 +180,7 @@ struct MockChainService: ChainService {
     func sendAccountUpgrade(from wallet: Wallet, signer: SigningKey, upgrade: AccountUpgrade, limits: OperationLimits) async throws -> SentOperation {
         if wallet.keyKind == .encrypted, case .secret(_, let passphrase, _) = signer, passphrase != "correct horse" { throw ChainError.wrongPassphrase }
         Self.upgradedAccounts[wallet.address] = upgrade.rescuePublicKey
+        if let key = wallet.publicKey { Self.defaultKeys[wallet.address] = key }
         return SentOperation(hash: "ooMockUpgrade")
     }
 

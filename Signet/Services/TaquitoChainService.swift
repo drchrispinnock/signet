@@ -501,6 +501,31 @@ struct TaquitoChainService: ChainService {
         return sent
     }
 
+    func keyringProof(by signer: SigningKey, for account: Address) async throws -> String {
+        try await verifyChain()
+        let r = try await signing { try await bridge.sign("keyringProof", [network.rpcURL.absoluteString, signer.bridgeSpec, account.value]) }
+        guard let proof = r["proof"]?.stringValue else { throw UpgradeError.unexpectedReply(String(describing: r)) }
+        return proof
+    }
+
+    func estimateNamedCall(_ call: NamedCall, from source: Address, keyName: String, signingPublicKey: String) async throws -> TransferEstimate {
+        try await verifyChain()
+        let result = try await TaquitoBridge.BridgeError.typed {
+            try await bridge.call("estimateNamedTransaction", [network.rpcURL.absoluteString, source.value, signingPublicKey, keyName, call.json], timeout: 120)
+        }
+        return try Self.estimate(from: result)
+    }
+
+    func sendNamedCall(_ call: NamedCall, from source: Address, keyName: String, signer: SigningKey, limits: OperationLimits) async throws -> SentOperation {
+        guard case .stateful(_, let account, let name) = signer, account == source, name == keyName else { throw KeyringError.cannotSign }
+        try await verifyChain()
+        let result = try await signing {
+            try await bridge.sign("sendNamedTransaction", [network.rpcURL.absoluteString, signer.bridgeSpec, source.value, keyName, call.json, limits.json])
+        }
+        guard let sent = SentOperation(result) else { throw UpgradeError.unexpectedReply(String(describing: result)) }
+        return sent
+    }
+
     /// Fungible tokens from TzKT. Indexer trouble is logged and shown as an empty list.
     func signPayload(signer: SigningKey, payloadHex: String) async throws -> SignedPayload {
         let r = try await signing { try await bridge.sign("signPayload", [signer.bridgeSpec, payloadHex]) }

@@ -103,9 +103,9 @@ struct WalletConnectProposalSheet: View {
                 Text("Linking costs a small fee in tez on \(name), and this account has none there. Use Bridge… to move a little across, then link it here or in Receive.")
                     .font(.callout).foregroundStyle(.secondary)
             } else if let account, account.keyKind.canSign {
-                if model.needsPassphrase(for: account) { PasswordField(model: model, wallet: account, text: $passphrase) }
+                if model.needsOwnPassphrase(for: account) { PasswordField(model: model, wallet: account, text: $passphrase) }
                 Button(fee.map { "Link to \(name) (fee \(AssetBalance.format($0, symbol: "tz")))" } ?? "Link to \(name)") { link() }
-                    .disabled(fee == nil || (model.needsPassphrase(for: account) && passphrase.isEmpty) || isWorking)
+                    .disabled(fee == nil || (model.needsOwnPassphrase(for: account) && passphrase.isEmpty) || isWorking)
             }
             if let problem { Text(problem).font(.callout).foregroundStyle(.red) }
         case .linking:
@@ -149,7 +149,7 @@ struct WalletConnectProposalSheet: View {
         aliasState = .linking
         Task {
             do {
-                try await model.linkForWalletConnect(account, on: chain, estimate: linkEstimate, passphrase: model.needsPassphrase(for: account) ? passphrase : nil)
+                try await model.linkForWalletConnect(account, on: chain, estimate: linkEstimate, passphrase: model.needsOwnPassphrase(for: account) ? passphrase : nil)
                 passphrase = ""
                 await checkAlias()
             } catch ChainError.cannotPayFee {
@@ -207,7 +207,7 @@ struct WalletConnectRequestSheet: View {
             }
             .formStyle(.grouped)
             .frame(maxHeight: 360)
-            if let wallet, model.needsPassphrase(for: wallet) {
+            if let wallet, model.needsOwnPassphrase(for: wallet) {
                 PasswordField(model: model, wallet: wallet, text: $passphrase)
             }
             if isWorking, wallet?.keyKind == .ledger { LedgerPromptLabel() }
@@ -249,7 +249,7 @@ struct WalletConnectRequestSheet: View {
 
     private var canApprove: Bool {
         guard !isWorking, wallet != nil, chain != nil else { return false }
-        if let wallet, model.needsPassphrase(for: wallet), passphrase.isEmpty { return false }
+        if let wallet, model.needsOwnPassphrase(for: wallet), passphrase.isEmpty { return false }
         switch request.kind {
         case .sendTransaction: return estimate != nil
         case .personalSign, .signTypedData: return (try? model.walletConnectDigest(request)) != nil

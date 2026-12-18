@@ -388,8 +388,32 @@ automatic download is off by default. The updater is not started under the test 
   accepts the default key's plain signature from an upgraded account, so every other path
   signs as before (checked live). `test/upgrade.cjs` rebuilds an upgrade Viennanet applied
   (`test/vienna-upgrade.json`), `UpgradeAccountTests` the model on the mock chain, and
-  `ViennanetUpgradeTests` is the live round trip. Keyrings with more keys, named-key signing
-  and tza accounts are the next steps. "Create proof
+  `ViennanetUpgradeTests` is the live round trip.
+  **Keyrings and named-key signing.** "Keys…" (both menus, after Upgrade, shown by
+  `canManageSelectedKeyring`; `KeyringSheet`) lists the keyring as last read (`knownKeyrings`,
+  filled by `checkKeyrings` on every refresh, per network and address) with who holds each key,
+  and adds or removes keys (`WalletViewModel+Keyring.swift`). A new key (`Keyring.addableSchemes`:
+  tz5 first, then tz1–tz4; never SLH-DSA, which is the rescue key's) is stored first as
+  `<account> (<name>)` (`Keyring.alias`), proves possession for the account (the bridge's
+  `keyringProof`, "Tezos proof of possession" ‖ chain ‖ account ‖ key, a signing call) and is
+  added by `%add_key`; `%remove_key` never takes `default` or `rescue_key` (the native contract
+  would). Every change is a `For_auth` call to the account signed by name (`NamedCall`,
+  `estimateNamedCall` / `sendNamedCall`, the bridge's `src/keyring.js`), by `default` when held
+  in software, else another software key (`keyringChangeSigner`). The header's "Signs with" menu
+  (shown when more than one key can sign) picks which key signs the account's **layer 1**
+  operations (`chooseSigningKey`, `AppState.preferredSigningKeys`, per network and address).
+  `signingKey(for:passphrase:layer:)` then returns `.stateful(inner, account:, keyName:)`, which
+  the bridge turns into octez.js's `StatefulAccountSigner` and `signForged` signs by name;
+  `plainSigningKey` is the account's own key and is what messages, proofs, the upgrade and
+  layer 2 use (Etherlink knows nothing of keyrings). Layer 1 estimates go through
+  `estimating(wallet)`, which presents the signing key's public key, because the approved
+  limits are exact and a named ML-DSA signature costs more than an Ed25519 one. Sheets ask for
+  the signing key's password (`walletThatSigns`; `PasswordField` names exactly the key it is
+  given; `needsOwnPassphrase` for messages and layer 2). Keys held for a keyring are listed in
+  the account menu under "Keyring keys" (`keyringKeyHolders`) and tagged "Keyring key". dApps
+  and the raw path (consensus-key updates) refuse a stateful signer for now. `KeyringTests` (mock);
+  `test/keyring.cjs` rebuilds Viennanet's `add_key` and checks the proofs. Making another key
+  `default` (`%set_keys`) and tza accounts are the next steps. "Create proof
   of possession…" (both menus, after Export secret key, shown by `canProveSelectedKey`: a tz4
   account with a clear or encrypted key; Taquito's Ledger signer cannot make one) opens
   `ProofOfPossessionSheet`, which asks the password for an encrypted key, calls

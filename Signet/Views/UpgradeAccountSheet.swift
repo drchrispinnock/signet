@@ -26,7 +26,7 @@ struct UpgradeAccountSheet: View {
     }
 
     private var wallet: Wallet? { prepared?.context.wallet ?? model.selectedWallet }
-    private var needsPassphrase: Bool { model.needsPassphrase(for: wallet) }
+    private var needsPassphrase: Bool { model.needsOwnPassphrase(for: wallet) }
     private var signsOnLedger: Bool { wallet?.keyKind == .ledger }
 
     private var rescuePasswordProblem: String? {

@@ -58,6 +58,7 @@ extension WalletViewModel {
         guard upgradeStateKey == key else { return }
         accountUpgradeState = state
         accountUpgradeStateKey = state == nil ? nil : key
+        if let state { remember(state, for: wallet) }
     }
 
     /// Everything the upgrade needs, signed and estimated, bound to the context it was made in (S31).
@@ -103,8 +104,8 @@ extension WalletViewModel {
         }
 
         // 2. Both signatures, checked in the bridge; the rescue key must be the one stored.
-        guard let accountKey = try signingKey(for: wallet, passphrase: passphrase) else { throw SendViewModel.SendError.noSecretKey }
-        guard let rescueKey = try signingKey(for: rescue, passphrase: password) else { throw SendViewModel.SendError.noSecretKey }
+        guard let accountKey = try plainSigningKey(for: wallet, passphrase: passphrase) else { throw SendViewModel.SendError.noSecretKey }
+        guard let rescueKey = try plainSigningKey(for: rescue, passphrase: password) else { throw SendViewModel.SendError.noSecretKey }
         let upgrade = try await chain.signAccountUpgrade(account: accountKey, rescue: rescueKey)
         try stillHere()
         guard upgrade.account == wallet.address, upgrade.rescuePublicKey == rescue.publicKey, upgrade.chainID == state.chainID else {
@@ -123,7 +124,7 @@ extension WalletViewModel {
         let wallet = prepared.context.wallet
         guard operationContext(for: wallet) == prepared.context, selectedWallet?.address == wallet.address else { throw WalletError.contextChanged }
         guard let limits = prepared.estimate.limits else { throw WalletError.notEstimated }
-        guard let signer = try signingKey(for: wallet, passphrase: passphrase) else { throw SendViewModel.SendError.noSecretKey }
+        guard let signer = try plainSigningKey(for: wallet, passphrase: passphrase) else { throw SendViewModel.SendError.noSecretKey }
         let chain = currentChain
         let sent = try await chain.sendAccountUpgrade(from: wallet, signer: signer, upgrade: prepared.upgrade, limits: limits)
         let level: Int
