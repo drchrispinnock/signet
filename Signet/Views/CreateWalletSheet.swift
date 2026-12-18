@@ -27,7 +27,7 @@ struct CreateWalletSheet: View {
         if password != confirmPassword { return "The passwords do not match." }
         return nil
     }
-    private var canCreate: Bool { !trimmedAlias.isEmpty && scheme.isSupported && !model.isCreatingWallet && passwordProblem == nil }
+    private var canCreate: Bool { !trimmedAlias.isEmpty && scheme.canCreateAccount && !model.isCreatingWallet && passwordProblem == nil }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -40,14 +40,9 @@ struct CreateWalletSheet: View {
                     .onSubmit { if canCreate { create() } }
 
                 Picker("Key type", selection: $scheme) {
-                    ForEach(AddressScheme.allCases.filter(\.isSupported), id: \.self) { option in
+                    ForEach(AddressScheme.allCases.filter(\.canCreateAccount), id: \.self) { option in
                         Text(option == .tz1 ? "\(option.rawValue) · \(option.displayName) (recommended)" : "\(option.rawValue) · \(option.displayName)").tag(option)
                     }
-                }
-                if let caveat = scheme.caveat {
-                    Label(caveat, systemImage: "info.circle")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
                 }
 
                 Toggle("Encrypt with a password", isOn: $encrypt)

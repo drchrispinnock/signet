@@ -1106,7 +1106,7 @@ final class WalletViewModel {
         let name = alias.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { throw WalletError.emptyAlias }
         guard !wallets.contains(where: { $0.alias == name }) else { throw WalletError.aliasExists(name) }
-        guard scheme.isSupported else { throw WalletError.unsupportedScheme(scheme) }
+        guard scheme.canCreateAccount else { throw WalletError.unsupportedScheme(scheme) }
 
         isCreatingWallet = true
         defer { isCreatingWallet = false }
