@@ -1416,7 +1416,9 @@ imports itself (`@noble/*`, `@scure/bip39`, `@stablelib/nacl`, `bs58check`) are 
 failed request once on its own, injection included; `src/polyfills.js` sets
 `process.env.OCTEZJS_HTTP_RETRY_COUNT = "0"` before the library loads, so a lost reply is still
 Signet's to judge (S15) and `test/approved-limits.cjs` fails if an injection call never
-settles. Octez Connect is 5.0.5.
+settles. Octez Connect is vendored too (`TaquitoBridge/vendor/octez.connect`, 5.0.6 from the
+branch of trilitech/octez.connect#108, which lets wallets share `tza` accounts; its README says
+how to rebuild it); go back to a release once #108 ships.
 
 `TaquitoBridge/` is a small npm package that bundles the library (plus its `ledger-signer` and
 `@ledgerhq/hw-transport`) and JavaScriptCore polyfills
