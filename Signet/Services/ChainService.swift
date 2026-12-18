@@ -40,6 +40,11 @@ protocol ChainService: Sendable {
     func performStaking(_ operation: StakingOperation, from wallet: Wallet, signer: SigningKey, limits: OperationLimits) async throws -> SentOperation
     /// BLS proof of possession for one of our tz4 keys.
     func proofOfPossession(signer: SigningKey) async throws -> String
+    /// Which consensus and companion keys need a proof on the node's protocol.
+    func consensusKeyProofRule() async throws -> ConsensusKeyProofRule
+    /// Vienna's proof, by the key in `signer`, that `delegate` may set it as its consensus or
+    /// companion key on this chain (software keys only).
+    func consensusKeyProof(signer: SigningKey, delegate: Address) async throws -> String
 
     // Etherlink bridge (0.9.1): a layer 1 deposit to the wallet's own account on the rollup.
     func estimateEtherlinkDeposit(from wallet: Wallet, amount: Decimal) async throws -> TransferEstimate
@@ -193,6 +198,10 @@ enum ChainError: LocalizedError, Equatable {
     /// Estimating an unrevealed tz4 account's operation: the reveal needs the key's BLS proof of
     /// possession, which only the secret key can make (`ChainService.proofOfPossession`).
     case proofOfPossessionRequired
+    /// Vienna: the consensus or companion key came without its proof (`missing_consensus_key_proof`).
+    case consensusKeyProofMissing
+    /// Vienna: the proof is not this key's for this baker on this chain (`incorrect_consensus_key_proof`).
+    case consensusKeyProofIncorrect
     /// The node refused to simulate because the source cannot pay: it holds no tez on this
     /// network (`empty_implicit_contract`) or too little for the fee (`balance_too_low`).
     case cannotPayFee
@@ -208,6 +217,8 @@ enum ChainError: LocalizedError, Equatable {
         case .wrongChain(let expected, let found): "The node serves chain \(found), not \(expected)."
         case .proofOfPossessionRequired: "This account's first operation reveals its key with a proof of possession, which needs the secret key."
         case .cannotPayFee: "This account holds no tez on this network, or too little to pay the fee."
+        case .consensusKeyProofMissing: "On this network every consensus and companion key needs its proof of possession."
+        case .consensusKeyProofIncorrect: "The proof of possession is not this key's proof for this baker on this network. Make it again with octez-client create consensus key proof for <key> and delegate <baker>, on the network the baker is on."
         case .wrongPassphrase: "Incorrect password for this account."
         case .ledgerDeclined: "Declined on the Ledger."
         case .ledgerAppNotOpen: "Open the Tezos app on your Ledger and try again."
@@ -231,6 +242,8 @@ enum ChainError: LocalizedError, Equatable {
         if lower.contains("does not hold this key") { return .ledgerWrongDevice(message) }
         if lower.contains("does not derive the account's address") { return .keyAddressMismatch(message) }
         if lower.contains("proof of possession required") { return .proofOfPossessionRequired }
+        if lower.contains("missing_consensus_key_proof") { return .consensusKeyProofMissing }
+        if lower.contains("incorrect_consensus_key_proof") { return .consensusKeyProofIncorrect }
         if lower.contains("empty_implicit_contract") || lower.contains("empty implicit contract")
             || lower.contains("balance_too_low") || lower.contains("subtraction_underflow") { return .cannotPayFee }
         return nil

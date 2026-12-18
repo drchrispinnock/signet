@@ -21,6 +21,8 @@ struct BakingSheet: View {
     @State private var lookupNote: String?
     @State private var lookupTask: Task<Void, Never>?
     @State private var pastedProof = ""
+    /// Which keys need a proof on the node's protocol (every key from Vienna); `nil` until read.
+    @State private var proofRule: ConsensusKeyProofRule?
     @State private var limitText = ""
     @State private var edgeText = ""
     @State private var errorMessage: String?
@@ -48,6 +50,7 @@ struct BakingSheet: View {
         }
         .padding(20)
         .frame(width: 560)
+        .task { proofRule = await model.consensusKeyProofRule() }
     }
 
     private var title: String {
@@ -117,7 +120,7 @@ struct BakingSheet: View {
                     keyRow(current: baker.consensusKey, pending: baker.pendingConsensusKeys, fallback: "Baker's own key")
                     if canOperate { Button("Set consensus key…") { resetKeyPicker(); mode = .pickKey(.consensus) } }
                     Text(hasCompanionKeys
-                         ? "The key the baker daemon signs blocks and attestations with. A tz4 (BLS) key needs its proof of possession."
+                         ? (everyKeyProves ? "The key the baker daemon signs blocks and attestations with. Every new key proves it is held." : "The key the baker daemon signs blocks and attestations with. A tz4 (BLS) key needs its proof of possession.")
                          : "The key the baker daemon signs with. On Quantumnet this can be a post-quantum tz6 (XMSS) key.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
@@ -244,10 +247,18 @@ struct BakingSheet: View {
         }
     }
     private var pickedIsBLS: Bool { pickedPublicKey?.hasPrefix("BLpk") == true }
-    private var proofNeeded: Bool { pickedIsBLS }
+    private var everyKeyProves: Bool { proofRule == .everyKey }
+    private var proofNeeded: Bool { pickedPublicKey.map { (proofRule ?? .blsKeysOnly).needsProof(for: $0) } ?? false }
+    /// The chosen account, when Signet makes the proof with its key: from Vienna any key it holds
+    /// in software, before Vienna a tz4 key it can sign with.
+    private var provingWallet: Wallet? {
+        guard let w = chosenKeyWallet else { return nil }
+        if everyKeyProves { return WalletViewModel.canProveConsensusKey(w) ? w : nil }
+        return w.scheme == .tz4 && w.keyKind.canSign ? w : nil
+    }
     private var proofAvailable: Bool {
         guard proofNeeded else { return true }
-        if let w = chosenKeyWallet, w.scheme == .tz4, w.keyKind.canSign { return !model.needsPassphrase(for: w) || !keyPassphrase.isEmpty }
+        if let w = provingWallet { return !model.needsPassphrase(for: w) || !keyPassphrase.isEmpty }
         return !pastedProof.trimmingCharacters(in: .whitespaces).isEmpty
     }
 
@@ -265,9 +276,13 @@ struct BakingSheet: View {
                 .onChange(of: pastedPublicKey) { if !pastedPublicKey.isEmpty { chosenKeyWallet = nil }; pastedKeyChanged() }
             lookupStatus
             if proofNeeded {
-                if let w = chosenKeyWallet, w.scheme == .tz4, w.keyKind.canSign {
+                if let w = provingWallet {
                     if w.keyKind == .encrypted { PasswordField(model: model, wallet: w, text: $keyPassphrase, label: "Password for “\(w.alias)” (to prove possession)") }
-                    else { Text("Signet will produce the BLS proof of possession from this account's key.").font(.callout).foregroundStyle(.secondary) }
+                    else { Text(everyKeyProves ? "Signet will make the key's proof from this account's key." : "Signet will produce the BLS proof of possession from this account's key.").font(.callout).foregroundStyle(.secondary) }
+                } else if everyKeyProves {
+                    TextField("Proof of possession", text: $pastedProof, prompt: Text("edsig… / spsig1… / p2sig… / BLsig…")).font(.callout.monospaced()).autocorrectionDisabled()
+                    Text("On \(model.network.name) every consensus and companion key proves it is held, for this baker. Make the proof where the key lives, with octez-client create consensus key proof for <key> and delegate \(wallet?.address.value ?? "<baker>"), and paste it here.")
+                        .font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
                 } else {
                     TextField("Proof of possession (BLsig…)", text: $pastedProof).font(.callout.monospaced()).autocorrectionDisabled()
                     Text("BLS keys must prove possession. Paste the proof made where the key lives, e.g. octez-client's BLS proof for that key.")
@@ -362,9 +377,12 @@ struct BakingSheet: View {
         guard let publicKey = pickedPublicKey else { return }
         do {
             var proof: String?
-            if pickedIsBLS {
-                if let keyWallet = chosenKeyWallet, keyWallet.scheme == .tz4, keyWallet.keyKind.canSign {
-                    proof = try await model.proofOfPossession(for: keyWallet, passphrase: model.needsPassphrase(for: keyWallet) ? keyPassphrase : nil)
+            if proofNeeded {
+                if let keyWallet = provingWallet {
+                    let password = model.needsPassphrase(for: keyWallet) ? keyPassphrase : nil
+                    proof = everyKeyProves
+                        ? try await model.consensusKeyProof(by: keyWallet, passphrase: password)
+                        : try await model.proofOfPossession(for: keyWallet, passphrase: password)
                 } else {
                     proof = pastedProof.trimmingCharacters(in: .whitespaces)
                 }

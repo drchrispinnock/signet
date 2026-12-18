@@ -1,0 +1,98 @@
+import Foundation
+import Testing
+@testable import Signet
+
+/// Vienna's consensus and companion key proofs: every key proves it is held, for one baker on one
+/// chain. The rule, the routing to the raw path (octez.js 25.1 forges BLS proofs only), the wording
+/// of the node's refusals and the model's choice of key. The bridge's own checks are in
+/// `TaquitoBridge/test/consensus-key.cjs`.
+@MainActor
+struct ConsensusKeyProofTests {
+    @Test func everyKeyNeedsAProofFromVienna() {
+        #expect(ConsensusKeyProofRule.everyKey.needsProof(for: "edpkvPb2LKtv9bt23HPrPSS3x93nK1xBsdeumtmP9XF6avbng4MoLw"))
+        #expect(ConsensusKeyProofRule.everyKey.needsProof(for: "BLpk1rfHVF9yGNzPmrSwZS84wtcX7upz8JN74A2NSRpeb4ToM4VuL5oePVdS9D7tfKEQBTKPrLwS"))
+        #expect(!ConsensusKeyProofRule.blsKeysOnly.needsProof(for: "edpkvPb2LKtv9bt23HPrPSS3x93nK1xBsdeumtmP9XF6avbng4MoLw"))
+        #expect(ConsensusKeyProofRule.blsKeysOnly.needsProof(for: "BLpk1rfHVF9yGNzPmrSwZS84wtcX7upz8JN74A2NSRpeb4ToM4VuL5oePVdS9D7tfKEQBTKPrLwS"))
+    }
+
+    @Test func classicKeyProofsGoThroughTheRawPath() {
+        let ed = "edpkvPb2LKtv9bt23HPrPSS3x93nK1xBsdeumtmP9XF6avbng4MoLw"
+        #expect(!TaquitoChainService.needsRawPath(ed, nil))
+        #expect(TaquitoChainService.needsRawPath(ed, "edsigtccRP9TL9En7aRCzyU8TANBjbKXKnyJdTxs8p7S632mYq6j4KP4Sq6kb7uHxMAvRdefgCoMVG7dFSSmVoQRjBHkXEWLioZ"))
+        #expect(!TaquitoChainService.needsRawPath("BLpk1rfHVF9yGNzPmrSwZS84wtcX7upz8JN74A2NSRpeb4ToM4VuL5oePVdS9D7tfKEQBTKPrLwS", "BLsigB1Y7ZMNfRbe7zjaz7dcFS2GyhxKsKvh3VVKGNUh2EoKE4reAc4BeiHd3MRwxisdRoKeu76HPUKMCCvrWt6PMKhimJWXWTSyk2KBBa"))
+        #expect(TaquitoChainService.needsRawPath("xmpkSomething", nil))
+    }
+
+    @Test func wordsTheNodesRefusals() {
+        #expect(ChainError.fromBridgeMessage("(permanent) proto.027-PtVienna.validate.operation.missing_consensus_key_proof") == .consensusKeyProofMissing)
+        #expect(ChainError.fromBridgeMessage("(permanent) proto.027-PtVienna.validate.operation.incorrect_consensus_key_proof") == .consensusKeyProofIncorrect)
+    }
+
+    @Test func onlySoftwareKeysMakeTheProof() async throws {
+        let baker = Wallet(alias: "Baker", address: Address("tz1aZdzC9xfjR4Yztm9MDDfnsEgGQCm1dj8Y"), scheme: .tz1, publicKey: "edpkvYDVYeSXT8rDQTGTAiUPRvFzZM4DKgTF7PMYCwNiFR1zR2mEGY", keyKind: .unencrypted)
+        let key = Wallet(alias: "Consensus", address: Address("tz1TEiGT883b5GzoZ4zzjGtRWsKn3UvqdXJK"), scheme: .tz1, publicKey: "edpkvPb2LKtv9bt23HPrPSS3x93nK1xBsdeumtmP9XF6avbng4MoLw", keyKind: .unencrypted)
+        var ledger = key
+        ledger.keyKind = .ledger
+        #expect(WalletViewModel.canProveConsensusKey(key))
+        #expect(!WalletViewModel.canProveConsensusKey(ledger))
+
+        let store = InMemoryWalletStore()
+        try store.add(baker, secretKey: "edsk3QoqBuvdamxouPhin7swCvkQNgq4jP5KZPbwWNnwdZpSpJiEbq")
+        try store.add(key, secretKey: "edsk3QoqBuvdamxouPhin7swCvkQNgq4jP5KZPbwWNnwdZpSpJiEbq")
+        let model = WalletViewModel(wallets: [baker, key], chain: MockChainService(), walletStore: store)
+        model.select(baker)
+        #expect(try await model.consensusKeyProof(by: key, passphrase: nil) == "edsigMockConsensusKeyProof")
+        await #expect(throws: SendViewModel.SendError.noSecretKey) { _ = try await model.consensusKeyProof(by: ledger, passphrase: nil) }
+    }
+}
+
+/// Live on Viennanet: a fresh tz1 baker sets a tz1 consensus key and a tz4 companion key, each
+/// with the proof Signet makes, after the node has refused the update without a proof and with a
+/// proof made for another baker.
+struct ViennanetConsensusKeyTests {
+    @Test(.tags(.network), .liveNetwork, .timeLimit(.minutes(6)))
+    func setsConsensusAndCompanionKeysWithTheirProofs() async throws {
+        let chain = TaquitoChainService(network: .viennanet)
+        #expect(try await chain.consensusKeyProofRule() == .everyKey)
+
+        let material = try await KeyGenerator().generate(scheme: .tz1)
+        let wallet = Wallet(alias: "vienna-baker", address: Address(material.address), scheme: .tz1, publicKey: material.publicKey, keyKind: .unencrypted)
+        let signer = SigningKey.secret(material.secretKey, passphrase: nil, address: wallet.address)
+        _ = try await FaucetService(network: .viennanet)!.requestTez(to: wallet.address, amount: 50)
+        var funded = false
+        for _ in 0..<30 { try await Task.sleep(for: .seconds(4)); if let b = try? await chain.tezBalance(for: wallet.address), b.spendable >= 50 { funded = true; break } }
+        try #require(funded)
+        let reg = try await chain.performStaking(.registerAsBaker, from: wallet, signer: signer, limits: try #require(try await chain.estimateStaking(.registerAsBaker, from: wallet).limits)).hash
+        _ = try await chain.waitForConfirmation(of: reg)
+
+        // A tz1 consensus key: refused without its proof and with another baker's.
+        let consensus = try await KeyGenerator().generate(scheme: .tz1)
+        let consensusSigner = SigningKey.secret(consensus.secretKey, passphrase: nil, address: Address(consensus.address))
+        await #expect(throws: ChainError.consensusKeyProofMissing) {
+            _ = try await chain.estimateStaking(.updateConsensusKey(publicKey: consensus.publicKey, proof: nil), from: wallet)
+        }
+        let othersProof = try await chain.consensusKeyProof(signer: consensusSigner, delegate: Address("tz1KqTpEZ7Yob7QbPE4Hy4Wo8fHG8LhKxZSx"))
+        await #expect(throws: ChainError.consensusKeyProofIncorrect) {
+            _ = try await chain.estimateStaking(.updateConsensusKey(publicKey: consensus.publicKey, proof: othersProof), from: wallet)
+        }
+        let proof = try await chain.consensusKeyProof(signer: consensusSigner, delegate: wallet.address)
+        #expect(proof.hasPrefix("edsig"))
+        let setConsensus = StakingOperation.updateConsensusKey(publicKey: consensus.publicKey, proof: proof)
+        let c = try await chain.performStaking(setConsensus, from: wallet, signer: signer, limits: try #require(try await chain.estimateStaking(setConsensus, from: wallet).limits)).hash
+        _ = try await chain.waitForConfirmation(of: c)
+
+        // A tz4 companion key, proved with the chain-bound proof-of-possession signature.
+        let companion = try await KeyGenerator().generate(scheme: .tz4)
+        let companionProof = try await chain.consensusKeyProof(signer: .secret(companion.secretKey, passphrase: nil, address: Address(companion.address)), delegate: wallet.address)
+        #expect(companionProof.hasPrefix("BLsig"))
+        let setCompanion = StakingOperation.updateCompanionKey(publicKey: companion.publicKey, proof: companionProof)
+        let k = try await chain.performStaking(setCompanion, from: wallet, signer: signer, limits: try #require(try await chain.estimateStaking(setCompanion, from: wallet).limits)).hash
+        _ = try await chain.waitForConfirmation(of: k)
+
+        try await Task.sleep(for: .seconds(4))
+        let baker = try #require(try await chain.delegateInfo(for: wallet.address).baker)
+        #expect(baker.pendingConsensusKeys.contains(Address(consensus.address)) || baker.consensusKey == Address(consensus.address), Comment(rawValue: "\(baker)"))
+        #expect(baker.pendingCompanionKeys.contains(Address(companion.address)) || baker.companionKey == Address(companion.address), Comment(rawValue: "\(baker)"))
+        print("Viennanet: registered \(reg), consensus key \(c), companion key \(k)")
+    }
+}

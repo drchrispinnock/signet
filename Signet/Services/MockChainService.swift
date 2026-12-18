@@ -170,6 +170,8 @@ struct MockChainService: ChainService {
     }
 
     func proofOfPossession(signer: SigningKey) async throws -> String { "BLsigMockProof" }
+    func consensusKeyProofRule() async throws -> ConsensusKeyProofRule { .blsKeysOnly }
+    func consensusKeyProof(signer: SigningKey, delegate: Address) async throws -> String { "edsigMockConsensusKeyProof" }
 
     func signPayload(signer: SigningKey, payloadHex: String) async throws -> SignedPayload {
         if case .secret(_, let passphrase, _) = signer, passphrase == "wrong" { throw ChainError.wrongPassphrase }

@@ -1654,6 +1654,28 @@ final class WalletViewModel {
         return try await chain.proofOfPossession(signer: signer)
     }
 
+    /// Which consensus and companion keys need a proof on the network's protocol; `nil` when the
+    /// node cannot say (the Baking sheet then asks for a proof only for BLS keys, as before).
+    func consensusKeyProofRule() async -> ConsensusKeyProofRule? {
+        try? await chain.consensusKeyProofRule()
+    }
+
+    /// Whether Signet can make Vienna's consensus key proof with `wallet`'s key: a key it holds in
+    /// software. A Ledger, AirGap or remote signer makes it where the key lives, and it is pasted.
+    static func canProveConsensusKey(_ wallet: Wallet) -> Bool {
+        wallet.publicKey != nil && [.unencrypted, .encrypted].contains(wallet.keyKind)
+    }
+
+    /// Vienna's proof, by `keyWallet`'s key, that the selected account (a baker) may set it as its
+    /// consensus or companion key.
+    func consensusKeyProof(by keyWallet: Wallet, passphrase: String?) async throws -> String {
+        guard let baker = selectedWallet else { throw SendViewModel.SendError.noSecretKey }
+        guard Self.canProveConsensusKey(keyWallet), let signer = try signingKey(for: keyWallet, passphrase: passphrase) else {
+            throw SendViewModel.SendError.noSecretKey
+        }
+        return try await chain.consensusKeyProof(signer: signer, delegate: baker.address)
+    }
+
     /// The live chain service, for flows that run their own lookups (Send).
     var chainService: any ChainService { chain }
 
