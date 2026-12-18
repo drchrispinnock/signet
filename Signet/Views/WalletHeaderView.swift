@@ -43,7 +43,7 @@ struct WalletIdentityView: View {
                     if wallet.keyKind == .airgap { airGapTag }
                     if wallet.keyKind == .remote { remoteTag }
                     if wallet.isSessionOnly { sessionTag }
-                    if wallet.isRescueKey { rescueKeyTag }
+                    if model.isRescueKey(wallet) { rescueKeyTag }
                     if model.selectedAccountIsStateful { statefulTag }
                     if let held = model.keyringAccount(holding: wallet) { keyringKeyTag(held) }
                 }
@@ -69,9 +69,9 @@ struct WalletIdentityView: View {
     private var walletPicker: some View {
         Menu {
             let keyHolders = model.keyringKeyHolders
-            let mine = model.wallets.filter { $0.keyKind != .none && !$0.isRescueKey && !keyHolders.contains($0.id) }
-            let keyringKeys = model.wallets.filter { keyHolders.contains($0.id) && !$0.isRescueKey }
-            let rescueKeys = model.wallets.filter { $0.keyKind != .none && $0.isRescueKey }
+            let mine = model.wallets.filter { $0.keyKind != .none && !$0.isSLHDSAKey && !keyHolders.contains($0.id) }
+            let keyringKeys = model.wallets.filter { keyHolders.contains($0.id) }
+            let rescueKeys = model.wallets.filter { $0.keyKind != .none && $0.isSLHDSAKey && !keyHolders.contains($0.id) }
             let book = model.wallets.filter { $0.keyKind == .none && !$0.address.isContract }
             let contracts = model.wallets.filter { $0.address.isContract }
             if !mine.isEmpty {

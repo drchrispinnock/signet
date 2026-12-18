@@ -159,6 +159,10 @@ struct MockChainService: ChainService {
         switch call {
         case .addKey(let name, let publicKey, _): Self.addedKeys[source, default: []].insert(KeyringKey(name: name, publicKey: publicKey), at: 0)
         case .removeKey(let name): Self.addedKeys[source]?.removeAll { $0.name == name }
+        case .setKeys(let keys):
+            if let key = keys.first(where: { $0.name == StatefulAccount.defaultKeyName }) { Self.defaultKeys[source] = key.publicKey }
+            Self.addedKeys[source] = keys.filter { $0.name != StatefulAccount.defaultKeyName && $0.name != StatefulAccount.rescueKeyName }
+                .map { KeyringKey(name: $0.name, publicKey: $0.publicKey) }
         case .transfer: break
         }
         return SentOperation(hash: "ooMockNamedCall")

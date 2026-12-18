@@ -44,7 +44,7 @@ extension WalletViewModel {
     /// each stateful account with its keys and signing finds them. A network without stateful
     /// accounts is asked once, for the first account.
     func checkKeyrings() async {
-        let candidates = wallets.filter { $0.keyKind != .none && !$0.isRescueKey && [.tz1, .tz2, .tz3, .tz4].contains($0.address.scheme) }
+        let candidates = wallets.filter { $0.keyKind != .none && !$0.isSLHDSAKey && [.tz1, .tz2, .tz3, .tz4].contains($0.address.scheme) }
         let context = ([network.name, network.rpcURL.absoluteString] + candidates.map { "\($0.alias)=\($0.address.value)" }.sorted()).joined(separator: "|")
         guard context != keyringsContext, let first = candidates.first else { return }
         keyringsContext = context
@@ -115,6 +115,10 @@ extension WalletViewModel {
         }
         return ids
     }
+
+    /// Whether `wallet` is a rescue key: an SLH-DSA key that is not a signing key of a keyring
+    /// Signet has read (one added with Keys… is listed with the keyring keys instead).
+    func isRescueKey(_ wallet: Wallet) -> Bool { wallet.isSLHDSAKey && !keyringKeyHolders.contains(wallet.id) }
 
     /// The stateful account (as last read) `wallet` holds a key of, with that key, if any.
     func keyringAccount(holding wallet: Wallet) -> (account: Wallet, key: KeyringKey)? {
@@ -200,10 +204,14 @@ extension WalletViewModel {
     /// encrypted key.
     enum KeyringAttemptError: LocalizedError, Equatable {
         case keyPasswordNeeded(String)
+        /// Making a key default: these keys must prove possession again and their passwords are
+        /// needed (the sheet asks for them and tries again).
+        case passwordsNeeded([Wallet])
 
         var errorDescription: String? {
             switch self {
             case .keyPasswordNeeded(let alias): "An earlier attempt stored this key, encrypted, as “\(alias)”. Enter its password to use it."
+            case .passwordsNeeded(let wallets): "Enter the password of " + wallets.map { "“\($0.alias)”" }.joined(separator: ", ") + " so that it can prove possession again."
             }
         }
     }
@@ -251,6 +259,7 @@ extension WalletViewModel {
         guard let publicKey = holder.publicKey, let keySigner = try plainSigningKey(for: holder, passphrase: keyPassword) else { throw KeyringError.noKey(name) }
         let proof = try await chain.keyringProof(by: keySigner, for: wallet.address)
         try stillHere()
+        rememberKeyringProof(proof, chainID: state.chainID, account: wallet.address, publicKey: publicKey)
         let call = NamedCall.addKey(name: name, publicKey: publicKey, proof: proof)
         let estimate = try await chain.estimateNamedCall(call, from: wallet.address, keyName: signing.key.name, signingPublicKey: signing.key.publicKey)
         try stillHere()
@@ -276,6 +285,75 @@ extension WalletViewModel {
         return NamedCallEstimate(estimate: estimate, call: call, keyName: signing.key.name, signer: signing.wallet, context: context, keyAlias: nil, madeKey: false)
     }
 
+    /// The wallet entry that can make `key`'s keyring proof for `account`: a key Signet holds in
+    /// software (the rescue key included), never a Ledger, AirGap or remote signer.
+    func proofHolder(of key: KeyringKey, for account: Wallet) -> Wallet? {
+        let software: [KeyKind] = [.unencrypted, .encrypted]
+        if account.publicKey == key.publicKey, software.contains(account.keyKind) { return account }
+        return wallets.first { $0.publicKey == key.publicKey && software.contains($0.keyKind) }
+    }
+
+    /// Estimates making the key `name` the account's `default` (`%set_keys`): the old default is
+    /// kept as `keepOldAs`, or dropped when that is `nil`; every other key, the rescue key among
+    /// them, stays. The protocol checks a fresh proof for every key of the new keyring, so each is
+    /// one Signet made before (kept since) or made now by the key, whose password, when it is
+    /// encrypted and not remembered, comes from `passwords` (by wallet id), else the call throws
+    /// `KeyringAttemptError.passwordsNeeded` naming the keys. Signed by name by the key that
+    /// signs keyring changes (`default` first).
+    func prepareSetDefault(name: String, keepOldAs: String?, passwords: [String: String]) async throws -> NamedCallEstimate {
+        guard let wallet = selectedWallet else { throw KeyringError.notStateful }
+        if let keepOldAs, !Keyring.isValidName(keepOldAs) { throw KeyringError.badName }
+        let context = operationContext(for: wallet)
+        let chain = currentChain
+        let stillHere = { [weak self] in
+            guard let self, self.operationContext(for: wallet) == context else { throw WalletError.contextChanged }
+        }
+        let state = try await chain.accountUpgradeState(for: wallet.address)
+        try stillHere()
+        guard state.isStateful, let keyring = state.keyring else { throw KeyringError.notStateful }
+        remember(state, for: wallet)
+        guard let newKeys = Keyring.withDefault(name, keepingOldAs: keepOldAs, in: keyring) else {
+            if let keepOldAs, keyring.contains(where: { $0.name == keepOldAs }) { throw KeyringError.nameTaken(keepOldAs) }
+            throw KeyringError.badName
+        }
+        guard let signing = keyringChangeSigner(of: wallet) else { throw KeyringError.cannotSign }
+
+        // Which keys prove possession now, and which passwords that needs.
+        var plan: [(key: KeyringKey, holder: Wallet?)] = []
+        var needed: [Wallet] = []
+        for key in newKeys {
+            if cachedKeyringProof(chainID: state.chainID, account: wallet.address, publicKey: key.publicKey) != nil {
+                plan.append((key, nil))
+                continue
+            }
+            guard let holder = proofHolder(of: key, for: wallet) else {
+                throw KeyringError.cannotProve(keyring.first { $0.publicKey == key.publicKey }?.name ?? key.name)
+            }
+            if holder.keyKind == .encrypted, needsOwnPassphrase(for: holder), (passwords[holder.id] ?? "").isEmpty, !needed.contains(holder) { needed.append(holder) }
+            plan.append((key, holder))
+        }
+        if !needed.isEmpty { throw KeyringAttemptError.passwordsNeeded(needed) }
+
+        var proven: [ProvenKey] = []
+        for (key, holder) in plan {
+            let proof: String
+            if let holder {
+                let password = passwords[holder.id].flatMap { $0.isEmpty ? nil : $0 }
+                guard let signer = try plainSigningKey(for: holder, passphrase: password) else { throw KeyringError.noKey(key.name) }
+                proof = try await chain.keyringProof(by: signer, for: wallet.address)
+                try stillHere()
+                rememberKeyringProof(proof, chainID: state.chainID, account: wallet.address, publicKey: key.publicKey)
+            } else {
+                proof = cachedKeyringProof(chainID: state.chainID, account: wallet.address, publicKey: key.publicKey) ?? ""
+            }
+            proven.append(ProvenKey(name: key.name, publicKey: key.publicKey, proof: proof))
+        }
+        let call = NamedCall.setKeys(proven)
+        let estimate = try await chain.estimateNamedCall(call, from: wallet.address, keyName: signing.key.name, signingPublicKey: signing.key.publicKey)
+        try stillHere()
+        return NamedCallEstimate(estimate: estimate, call: call, keyName: signing.key.name, signer: signing.wallet, context: context, keyAlias: nil, madeKey: false)
+    }
+
     /// Signs the prepared change with its key and the approved limits (S14), waits for its block
     /// and reads the keyring again. `passphrase` opens the signing key when it is encrypted.
     func performNamedCall(_ prepared: NamedCallEstimate, passphrase: String?) async throws -> (hash: String, level: Int) {
@@ -294,7 +372,9 @@ extension WalletViewModel {
         } catch where !sent.injected {
             throw WalletError.outcomeUnknown(sent.hash)
         }
+        let before = knownKeyring(for: account)
         try? await reloadSelectedKeyring()
+        if let before, let after = knownKeyring(for: account) { rememberRenames(from: before, to: after, for: account) }
         // A removed key that was chosen to sign: the choice goes with it.
         if preferredSigningKeyID(for: account) != nil, preferredSigningKey(of: account) == nil { setPreferredSigningKeyID(nil, for: account) }
         await refreshAfterOperation()

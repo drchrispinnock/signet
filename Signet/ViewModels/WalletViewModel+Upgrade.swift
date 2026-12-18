@@ -127,6 +127,9 @@ extension WalletViewModel {
         guard let signer = try plainSigningKey(for: wallet, passphrase: passphrase) else { throw SendViewModel.SendError.noSecretKey }
         let chain = currentChain
         let sent = try await chain.sendAccountUpgrade(from: wallet, signer: signer, upgrade: prepared.upgrade, limits: limits)
+        // The rescue key's proof of possession is also its keyring proof: kept, so that replacing
+        // the keyring later (making another key default) need not open the rescue key.
+        rememberKeyringProof(prepared.upgrade.rescueProof, chainID: prepared.upgrade.chainID, account: wallet.address, publicKey: prepared.upgrade.rescuePublicKey)
         let level: Int
         do {
             level = try await chain.waitForConfirmation(of: sent.hash)
@@ -144,7 +147,7 @@ extension WalletViewModel {
     func earlierRescueKey(for wallet: Wallet) -> Wallet? {
         let names = StatefulAccount.earlierRescueAliases(for: wallet.alias)
         return names.lazy.compactMap { name in
-            self.wallets.first { $0.alias == name && $0.isRescueKey && ($0.keyKind == .unencrypted || $0.keyKind == .encrypted) }
+            self.wallets.first { $0.alias == name && $0.isSLHDSAKey && ($0.keyKind == .unencrypted || $0.keyKind == .encrypted) }
         }.first
     }
 

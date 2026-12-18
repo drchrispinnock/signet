@@ -33,6 +33,12 @@ struct AppState: Codable, Equatable, Sendable {
     /// with"), as its public key, by "<network>|<address>"; only where another than the
     /// account's own key was chosen.
     var preferredSigningKeys: [String: String]?
+    /// Keyring proofs Signet made, by "<chain id>|<account>|<public key>": not secret, and kept so
+    /// that replacing a keyring later need not open every key again (the rescue key above all).
+    var keyringProofs: [String: String]?
+    /// The name each keyring key had before a change Signet made renamed it, by
+    /// "<network>|<account>" then public key: shown as "was …" (the chain keeps only the current).
+    var formerKeyNames: [String: [String: String]]?
 }
 
 extension AppState {

@@ -393,7 +393,8 @@ automatic download is off by default. The updater is not started under the test 
   `canManageSelectedKeyring`; `KeyringSheet`) lists the keyring as last read (`knownKeyrings`,
   filled by `checkKeyrings` on every refresh, per network and address) with who holds each key,
   and adds or removes keys (`WalletViewModel+Keyring.swift`). A new key (`Keyring.addableSchemes`:
-  tz5 first, then tz1–tz4; never SLH-DSA, which is the rescue key's) is stored first as
+  ML-DSA-44 first, then SLH-DSA, whose 7,856-byte signatures make what it signs dearer, then
+  tz1–tz4) is stored first as
   `<account> (<name>)` (`Keyring.alias`), proves possession for the account (the bridge's
   `keyringProof`, "Tezos proof of possession" ‖ chain ‖ account ‖ key, a signing call) and is
   added by `%add_key`; `%remove_key` never takes `default` or `rescue_key` (the native contract
@@ -411,9 +412,25 @@ automatic download is off by default. The updater is not started under the test 
   the signing key's password (`walletThatSigns`; `PasswordField` names exactly the key it is
   given; `needsOwnPassphrase` for messages and layer 2). Keys held for a keyring are listed in
   the account menu under "Keyring keys" (`keyringKeyHolders`) and tagged "Keyring key". dApps
-  and the raw path (consensus-key updates) refuse a stateful signer for now. `KeyringTests` (mock);
-  `test/keyring.cjs` rebuilds Viennanet's `add_key` and checks the proofs. Making another key
-  `default` (`%set_keys`) and tza accounts are the next steps. "Create proof
+  and the raw path (consensus-key updates) refuse a stateful signer for now. **Make Default…**
+  (per key in the sheet) replaces the keyring with `%set_keys` (`prepareSetDefault`,
+  `Keyring.withDefault`): the chosen key becomes `default`, the old default stays under a name
+  ("previous" suggested) or goes, the rest (the rescue key always) stay. Vienna requires
+  `default` and `rescue_key` after every change and refuses duplicate names
+  (`missing_default_key`), so it cannot be done with `%remove_key`/`%add_key` even in one
+  group; and `%set_keys` checks a fresh proof for every key. Proofs are not secret and bound
+  to chain, account and key, so Signet keeps every one it makes (`AppState.keyringProofs`,
+  "<chain id>|<account>|<key>"; the rescue key's comes from the upgrade) and opens a key only
+  when it has none (`KeyringAttemptError.passwordsNeeded`; a key it does not hold is
+  `KeyringError.cannotProve`). Once `default` is not the address's key, its plain signature is
+  refused (`authenticator_hash_mismatch`) and every layer 1 operation signs by name. Renamed keys
+  show their earlier name ("was “laptop”", `AppState.formerKeyNames`, `rememberRenames`). An
+  SLH-DSA wallet entry is the rescue key unless a keyring Signet read lists it as a signing key
+  (`Wallet.isSLHDSAKey`, `WalletViewModel.isRescueKey`). Live on Viennanet (bridge, scratch
+  account): `%set_keys` making a fresh key default and keeping the old as "previous"
+  (`oogVPq6o…`), a send by the new default (`ooBLP3Fe…`), and back (`onmpCENDN…`).
+  `KeyringTests` (mock); `test/keyring.cjs` rebuilds Viennanet's `add_key` and checks the
+  proofs. tza accounts are the next step. "Create proof
   of possession…" (both menus, after Export secret key, shown by `canProveSelectedKey`: a tz4
   account with a clear or encrypted key; Taquito's Ledger signer cannot make one) opens
   `ProofOfPossessionSheet`, which asks the password for an encrypted key, calls

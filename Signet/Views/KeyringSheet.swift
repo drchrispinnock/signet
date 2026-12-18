@@ -1,14 +1,15 @@
 import SwiftUI
 
 /// The keys of a stateful account's keyring (protocol Vienna), with adding a new key of a chosen
-/// type and removing a key. Every change is a call of the account to itself, signed by name by a
+/// type, removing a key and making a key the `default` (keeping the old default under another name
+/// or not). Every change is a call of the account to itself, signed by name by a
 /// key of the keyring Signet holds, `default` first (`WalletViewModel+Keyring.swift`). Which key
 /// signs the account's other operations is chosen in the header ("Signs with").
 struct KeyringSheet: View {
     @Bindable var model: WalletViewModel
     @Environment(\.dismiss) private var dismiss
 
-    enum Step: Equatable { case list, preparing, confirm, sending, done(hash: String, level: Int) }
+    enum Step: Equatable { case list, preparing, chooseDefault(String), confirm, sending, done(hash: String, level: Int) }
 
     @State private var step: Step = .list
     @State private var loading = true
@@ -20,6 +21,13 @@ struct KeyringSheet: View {
     @State private var passphrase = ""
     @State private var prepared: WalletViewModel.NamedCallEstimate?
     @State private var errorMessage: String?
+    /// Making a key the default: whether the old default stays, under which name, and the
+    /// passwords of the keys that must prove possession again (by wallet id).
+    @State private var keepOldDefault = true
+    @State private var oldDefaultName = "previous"
+    @State private var proofPasswords: [String: String] = [:]
+    @State private var proofWallets: [Wallet] = []
+    @State private var preparingDefault = false
 
     init(model: WalletViewModel) {
         self.model = model
@@ -63,6 +71,8 @@ struct KeyringSheet: View {
             case .list, .preparing:
                 keyList
                 addSection
+            case .chooseDefault(let name):
+                chooseDefault(name)
             case .confirm:
                 if let prepared { confirm(prepared) }
             case .sending:
@@ -76,7 +86,7 @@ struct KeyringSheet: View {
         .padding(20)
         .frame(width: 600)
         .task { await reload() }
-        .onDisappear { passphrase = ""; keyPassword = ""; keyConfirm = "" }
+        .onDisappear { passphrase = ""; keyPassword = ""; keyConfirm = ""; proofPasswords = [:] }
     }
 
     private var keyList: some View {
@@ -93,6 +103,10 @@ struct KeyringSheet: View {
                         VStack(alignment: .leading, spacing: 1) {
                             HStack(spacing: 6) {
                                 Text(key.name).font(.body.weight(.medium))
+                                if let former = model.formerKeyName(of: key, for: wallet) {
+                                    Text("was “\(former)”").font(.caption).foregroundStyle(.secondary)
+                                        .help("Signet remembers this key's earlier name; the chain keeps only the current one.")
+                                }
                                 Text(key.schemeName).font(.caption).foregroundStyle(.secondary)
                                 Text(holderText(key, of: wallet)).font(.caption).foregroundStyle(holderColour(key, of: wallet))
                                 if signer?.key == key, !key.isRescueKey {
@@ -105,6 +119,11 @@ struct KeyringSheet: View {
                         }
                         Spacer()
                         if !key.isDefault, !key.isRescueKey, model.keyringChangeSigner(of: wallet) != nil {
+                            Button("Make Default…") {
+                                errorMessage = nil; keepOldDefault = true; oldDefaultName = "previous"; proofWallets = []; proofPasswords = [:]
+                                step = .chooseDefault(key.name)
+                            }
+                            .disabled(step != .list)
                             Button("Remove…") { Task { await prepareRemove(key.name) } }.disabled(step != .list)
                         }
                     }
@@ -134,7 +153,7 @@ struct KeyringSheet: View {
     private var addSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Add a key").font(.headline)
-            Text("Signet makes a new key of this type, stores it in the wallet directory as “\(Keyring.alias(for: wallet?.alias ?? "", keyName: newName))”, has it prove possession for this account and adds it to the keyring.\(scheme == .tz5 ? " An ML-DSA-44 key is post-quantum; Vienna takes it only inside a keyring." : "")")
+            Text("Signet makes a new key of this type, stores it in the wallet directory as “\(Keyring.alias(for: wallet?.alias ?? "", keyName: newName))”, has it prove possession for this account and adds it to the keyring.\(scheme == .tz5 ? " An ML-DSA-44 key is post-quantum; Vienna takes it only inside a keyring." : "")\(scheme == .tz6 ? " An SLH-DSA key is post-quantum too, but its signature is 7,856 bytes: every operation it signs costs more, and signing takes a second or two." : "")")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Form {
                 Picker("Key type", selection: $scheme) {
@@ -175,6 +194,13 @@ struct KeyringSheet: View {
                 LabeledContent("Stored as", value: prepared.keyAlias ?? "")
                 Text(publicKey).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                 if !prepared.madeKey { Text("The key an earlier attempt made for this name is used again.").font(.callout).foregroundStyle(.secondary) }
+            case .setKeys(let keys):
+                LabeledContent("New keyring", value: keys.map(\.name).joined(separator: ", "))
+                ForEach(keys, id: \.name) { key in
+                    LabeledContent(key.name, value: Keyring.schemeName(ofPublicKey: key.publicKey) + formerSuffix(key.publicKey))
+                }
+                Text("The keyring is replaced as a whole, each key with its proof of possession. A key left out can no longer sign for this account.")
+                    .font(.callout).foregroundStyle(.secondary)
             case .removeKey(let name):
                 LabeledContent("Remove key", value: name)
                 Text("Its secret stays in the wallet directory; it simply stops being able to sign for this account.").font(.callout).foregroundStyle(.secondary)
@@ -202,6 +228,65 @@ struct KeyringSheet: View {
         }
     }
 
+    /// “, now “x”” style note for a key of the new keyring: the name it has in the keyring today.
+    private func formerSuffix(_ publicKey: String) -> String {
+        guard let current = keyring?.first(where: { $0.publicKey == publicKey }) else { return "" }
+        return ", now “\(current.name)”"
+    }
+
+    private func chooseDefault(_ name: String) -> some View {
+        let chosen = keyring?.first { $0.name == name }
+        let old = keyring?.first(where: \.isDefault)
+        let oldNameProblem: String? = !keepOldDefault ? nil
+            : !Keyring.isValidName(oldDefaultName) || oldDefaultName == StatefulAccount.defaultKeyName || oldDefaultName == StatefulAccount.rescueKeyName
+                ? "1 to 31 letters, digits, “_” or “-”, not “default” or “rescue_key”."
+            : keyring?.contains(where: { $0.name == oldDefaultName && $0.name != name }) == true ? "The keyring already has a key named “\(oldDefaultName)”." : nil
+        return VStack(alignment: .leading, spacing: 10) {
+            Text("Make “\(name)” the default key").font(.headline)
+            Text("The keyring is replaced as a whole: “\(name)” (\(chosen?.schemeName ?? "")) becomes “default” and the other keys stay as they are. From then on this account's operations on Tezos are signed by name, and a plain signature by the address's own key is no longer accepted: dApps and consensus key changes cannot be signed for it yet.")
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Form {
+                Picker("The current default (\(old?.schemeName ?? ""))", selection: $keepOldDefault) {
+                    Text("Keep it under another name").tag(true)
+                    Text("Remove it").tag(false)
+                }
+                .pickerStyle(.radioGroup)
+                if keepOldDefault {
+                    TextField("Name for it", text: $oldDefaultName)
+                    if let oldNameProblem { Text(oldNameProblem).font(.callout).foregroundStyle(.orange) }
+                    if chosen?.isPostQuantum == true, old?.isPostQuantum == false {
+                        Label("A key that is kept can still sign everything for this account. Keeping a classical key leaves the account as open to a quantum computer as before.", systemImage: "exclamationmark.triangle")
+                            .font(.callout).foregroundStyle(.orange)
+                    }
+                } else if let wallet, old?.publicKey == wallet.publicKey {
+                    Label("The address's own key will no longer sign for this account on Tezos. It still signs on \(Brand.l2), where the account is not stateful.", systemImage: "info.circle")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
+                if !proofWallets.isEmpty {
+                    Text("Every key of the new keyring proves possession again. These keys need their passwords:").font(.callout).foregroundStyle(.secondary)
+                    ForEach(proofWallets) { held in
+                        SecureField("Password for “\(held.alias)”", text: Binding(get: { proofPasswords[held.id] ?? "" }, set: { proofPasswords[held.id] = $0 }))
+                    }
+                }
+            }
+            .formStyle(.grouped)
+            .scrollDisabled(true)
+            .disabled(preparingDefault)
+            HStack {
+                if preparingDefault {
+                    ProgressView().controlSize(.small)
+                    Text("Proving possession and estimating…").font(.callout).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("Back") { proofPasswords = [:]; proofWallets = []; errorMessage = nil; step = .list }
+                Button("Continue…") { Task { await prepareSetDefault(name) } }
+                    .keyboardShortcut(.defaultAction)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(preparingDefault || oldNameProblem != nil || proofWallets.contains { (proofPasswords[$0.id] ?? "").isEmpty })
+            }
+        }
+    }
+
     private var buttons: some View {
         HStack {
             Spacer()
@@ -216,6 +301,8 @@ struct KeyringSheet: View {
                 Button("Confirm") { Task { await send() } }
                     .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
                     .disabled(needsPassphrase && passphrase.isEmpty)
+            case .chooseDefault:
+                EmptyView()
             case .sending:
                 Button("Close", role: .cancel) { dismiss() }.disabled(true)
             case .done:
@@ -251,6 +338,21 @@ struct KeyringSheet: View {
         } catch {
             errorMessage = error.localizedDescription
             step = .list
+        }
+    }
+
+    private func prepareSetDefault(_ name: String) async {
+        errorMessage = nil
+        preparingDefault = true
+        defer { preparingDefault = false }
+        do {
+            prepared = try await model.prepareSetDefault(name: name, keepOldAs: keepOldDefault ? oldDefaultName : nil, passwords: proofPasswords)
+            proofPasswords = [:]
+            step = .confirm
+        } catch WalletViewModel.KeyringAttemptError.passwordsNeeded(let wallets) {
+            proofWallets = wallets
+        } catch {
+            errorMessage = error.localizedDescription
         }
     }
 

@@ -1159,7 +1159,8 @@ final class WalletViewModel {
         if let passphrase, passphrase.count < Self.minimumPassphraseLength { throw WalletError.passphraseTooShort }
         let store = walletStore
         let revision = walletDirectoryRevision
-        let material = try await keyGenerator.generate(scheme: scheme)
+        // SLH-DSA keys are made in the bridge, as a rescue key is.
+        let material = scheme == .tz6 ? try await keyGenerator.generateRescueKey() : try await keyGenerator.generate(scheme: scheme)
         var secretKey = material.secretKey
         var kind = KeyKind.unencrypted
         if let passphrase {
@@ -1190,6 +1191,39 @@ final class WalletViewModel {
     }
 
     private func signingChoiceKey(for wallet: Wallet) -> String { "\(network.name)|\(wallet.address.value)" }
+
+    func cachedKeyringProof(chainID: String, account: Address, publicKey: String) -> String? {
+        state.keyringProofs?["\(chainID)|\(account.value)|\(publicKey)"]
+    }
+
+    func rememberKeyringProof(_ proof: String, chainID: String, account: Address, publicKey: String) {
+        var all = state.keyringProofs ?? [:]
+        all["\(chainID)|\(account.value)|\(publicKey)"] = proof
+        state.keyringProofs = all
+        persistState()
+    }
+
+    /// The name `key` had in `wallet`'s keyring before a change Signet made renamed it.
+    func formerKeyName(of key: KeyringKey, for wallet: Wallet) -> String? {
+        guard let former = state.formerKeyNames?[signingChoiceKey(for: wallet)]?[key.publicKey], former != key.name else { return nil }
+        return former
+    }
+
+    /// Notes the names `new` changed from `old` (each renamed key's name just before) and
+    /// forgets the keys no longer in the keyring.
+    func rememberRenames(from old: [KeyringKey], to new: [KeyringKey], for wallet: Wallet) {
+        let id = signingChoiceKey(for: wallet)
+        var notes = state.formerKeyNames?[id] ?? [:]
+        for key in new {
+            guard let before = old.first(where: { $0.publicKey == key.publicKey }), before.name != key.name else { continue }
+            notes[key.publicKey] = before.name
+        }
+        notes = notes.filter { publicKey, former in new.contains { $0.publicKey == publicKey && $0.name != former } }
+        var all = state.formerKeyNames ?? [:]
+        all[id] = notes.isEmpty ? nil : notes
+        state.formerKeyNames = all.isEmpty ? nil : all
+        persistState()
+    }
 
     func storeRescueKey(for account: Wallet, passphrase: String?) async throws -> Wallet {
         if let passphrase, passphrase.count < Self.minimumPassphraseLength { throw WalletError.passphraseTooShort }

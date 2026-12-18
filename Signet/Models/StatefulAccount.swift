@@ -94,7 +94,8 @@ enum UpgradeError: LocalizedError, Equatable {
 }
 
 extension Wallet {
-    /// An SLH-DSA key (SLpk…): on Vienna, a rescue key. Its tz6 address holds no tez of its own;
+    /// An SLH-DSA key (SLpk…): on Vienna, a rescue key or a key added to a keyring
+    /// (`WalletViewModel.isRescueKey` tells them apart). Its tz6 address holds no tez of its own;
     /// it lives in the wallet directory as octez-client keeps one (`gen keys --sig slhdsa`).
-    var isRescueKey: Bool { publicKey?.hasPrefix("SLpk") == true }
+    var isSLHDSAKey: Bool { publicKey?.hasPrefix("SLpk") == true }
 }

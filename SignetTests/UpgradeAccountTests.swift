@@ -21,8 +21,8 @@ struct UpgradeAccountTests {
         let encrypted = try await KeyGenerator().encrypt(secretKey: key.secretKey, passphrase: "rescue me")
         #expect(encrypted.hasPrefix("SLesk"))
         #expect(KeyKind.locator(forSecretKey: encrypted) == "encrypted:" + encrypted)
-        #expect(Wallet(alias: "r", address: Address(key.address), scheme: .tz6, publicKey: key.publicKey, keyKind: .encrypted).isRescueKey)
-        #expect(!Self.alice.isRescueKey)
+        #expect(Wallet(alias: "r", address: Address(key.address), scheme: .tz6, publicKey: key.publicKey, keyKind: .encrypted).isSLHDSAKey)
+        #expect(!Self.alice.isSLHDSAKey)
     }
 
     @Test func namesTheRescueKeyAfterItsAccount() {
@@ -79,7 +79,8 @@ struct UpgradeAccountTests {
         let first = try await model.prepareAccountUpgrade(rescuePassword: nil, passphrase: nil)
         #expect(first.madeRescueKey)
         #expect(first.rescueKey.alias == "Upgrader (Rescue)")
-        #expect(first.rescueKey.isRescueKey)
+        #expect(first.rescueKey.isSLHDSAKey)
+        #expect(model.isRescueKey(first.rescueKey))
         #expect(try store.load().contains { $0.alias == "Upgrader (Rescue)" && $0.publicKey == first.upgrade.rescuePublicKey })
         #expect(first.upgrade.statement.contains(first.upgrade.rescuePublicKey))
         #expect(model.selectedWallet?.alias == "Upgrader", "the selection stays on the account")
