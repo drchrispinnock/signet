@@ -117,7 +117,8 @@ struct TezosClientStore: WalletStore {
         // hold tz addresses (it refuses to read the file otherwise), so Signet keeps them apart
         // on disk too and joins them here.
         let taken = Set(accounts.map(\.alias))
-        let contracts = Self.contracts(from: contractRows).filter { !taken.contains($0.alias) }.map { Wallet(alias: $0.alias, address: $0.address, keyKind: .none) }
+        // A tza account is there too, as octez-client keeps it: it signs with its keyring.
+        let contracts = Self.contracts(from: contractRows).filter { !taken.contains($0.alias) }.map { Wallet(alias: $0.alias, address: $0.address, keyKind: $0.address.isTza ? .keyring : .none) }
         return accounts + contracts
     }
 

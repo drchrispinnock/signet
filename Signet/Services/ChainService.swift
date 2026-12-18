@@ -68,6 +68,14 @@ protocol ChainService: Sendable {
     /// Signs `call` with the key `keyName` (`signer`, a `.stateful` key) and sends it with the
     /// approved limits (S14).
     func sendNamedCall(_ call: NamedCall, from source: Address, keyName: String, signer: SigningKey, limits: OperationLimits) async throws -> SentOperation
+    /// The tza address `keys` (names and public keys, in order) and `salt` commit to.
+    func tzaAddress(keys: [KeyringKey], salt: String) async throws -> Address
+    /// Fee, burn and limits for creating `account` (funded) with `keys`, signed by its key whose
+    /// public key is `signingPublicKey`.
+    func estimateInitTza(_ account: TzaAccount, keys: [ProvenKey], signingPublicKey: String) async throws -> TokenTransferEstimate
+    /// Creates `account`, signed by `signer` (a `.stateful` key of its keyring), with exactly the
+    /// approved limits (S14).
+    func sendInitTza(_ account: TzaAccount, keys: [ProvenKey], signer: SigningKey, limits: BatchLimits) async throws -> SentOperation
 
     // Etherlink bridge (0.9.1): a layer 1 deposit to the wallet's own account on the rollup.
     func estimateEtherlinkDeposit(from wallet: Wallet, amount: Decimal) async throws -> TransferEstimate
@@ -177,6 +185,9 @@ extension ChainService {
     func keyringProof(by signer: SigningKey, for account: Address) async throws -> String { throw UpgradeError.notAvailable }
     func estimateNamedCall(_ call: NamedCall, from source: Address, keyName: String, signingPublicKey: String) async throws -> TransferEstimate { throw UpgradeError.notAvailable }
     func sendNamedCall(_ call: NamedCall, from source: Address, keyName: String, signer: SigningKey, limits: OperationLimits) async throws -> SentOperation { throw UpgradeError.notAvailable }
+    func tzaAddress(keys: [KeyringKey], salt: String) async throws -> Address { throw TzaError.notAvailable }
+    func estimateInitTza(_ account: TzaAccount, keys: [ProvenKey], signingPublicKey: String) async throws -> TokenTransferEstimate { throw TzaError.notAvailable }
+    func sendInitTza(_ account: TzaAccount, keys: [ProvenKey], signer: SigningKey, limits: BatchLimits) async throws -> SentOperation { throw TzaError.notAvailable }
     func estimateEtherlinkWithdrawal(from wallet: Wallet, amount: Decimal) async throws -> TransferEstimate { throw ChainError.notALayer2Service }
     func sendEtherlinkWithdrawal(from wallet: Wallet, signer: SigningKey, amount: Decimal, limits: OperationLimits) async throws -> SentOperation { throw ChainError.notALayer2Service }
     func estimateEVMCall(from wallet: Wallet, call: EVMCall) async throws -> TransferEstimate { throw ChainError.notALayer2Service }

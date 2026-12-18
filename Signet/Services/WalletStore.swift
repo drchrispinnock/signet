@@ -70,7 +70,7 @@ final class InMemoryWalletStore: WalletStore, @unchecked Sendable {
 
     /// Accounts first, then named contracts as watch-only entries, like `TezosClientStore.load()`.
     private func allWallets() -> [Wallet] {
-        wallets + contracts.map { Wallet(alias: $0.alias, address: $0.address, keyKind: .none) }
+        wallets + contracts.map { Wallet(alias: $0.alias, address: $0.address, keyKind: $0.address.isTza ? .keyring : .none) }
     }
 
     private func aliasTaken(_ alias: String) -> Bool {

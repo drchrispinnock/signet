@@ -86,7 +86,11 @@ final class WalletViewModel {
     /// Every account: those from the wallet directory (accounts, address book, contracts), then
     /// the keys held for this session only. Assigning replaces the stored part.
     private(set) var wallets: [Wallet] {
-        get { storedWallets + sessionWallets }
+        // A tza account Signet made lives on one network: elsewhere it is left out (TzaVisibility).
+        get {
+            _ = tzaVisibilityRevision
+            return (storedWallets + sessionWallets).filter { !isTzaElsewhere($0) }
+        }
         set { storedWallets = newValue.filter { !$0.isSessionOnly } }
     }
     private var storedWallets: [Wallet]
@@ -272,10 +276,15 @@ final class WalletViewModel {
     var isPresentingUpgrade = false
     /// The Keys sheet of a stateful account (`KeyringSheet`).
     var isPresentingKeyring = false
+    var isPresentingCreateTza = false
+    /// Bumped when Settings changes `TzaVisibility`, so the account list is drawn again.
+    var tzaVisibilityRevision = 0
     /// The keyrings of stateful accounts as last read (`AccountUpgradeState`), by network, node
     /// and account (`keyringKey`): how `signingKey(for:)` and the account menu find an account's
     /// keys.
     var knownKeyrings: [String: AccountUpgradeState] = [:]
+    /// The networks (by "<name>|<node>") whose protocol was found to have stateful accounts.
+    var statefulNetworks: Set<String> = []
     /// The network, node and account list `checkKeyrings` last read every keyring for.
     var keyringsContext: String?
     /// Bumped when a "Signs with" choice changes, so views reading it redraw.
@@ -1192,6 +1201,33 @@ final class WalletViewModel {
 
     private func signingChoiceKey(for wallet: Wallet) -> String { "\(network.name)|\(wallet.address.value)" }
 
+    /// The tza accounts Signet made (`AppState.tzaAccounts`), by address.
+    var tzaAccountRecords: [String: TzaAccount] { state.tzaAccounts ?? [:] }
+
+    func rememberTzaAccount(_ record: TzaAccount) {
+        var records = state.tzaAccounts ?? [:]
+        records[record.address.value] = record
+        state.tzaAccounts = records
+        persistState()
+    }
+
+    /// Every alias in the wallet, accounts hidden on this network included.
+    var allWalletAliases: Set<String> { Set((storedWallets + sessionWallets).map(\.alias)) }
+
+    /// Writes a new tza account to `contracts` (as octez-client does), after its record, unless
+    /// the wallet directory changed since `revision`, then backs up.
+    func storeTzaAccount(_ record: TzaAccount, directoryRevision revision: UUID) async throws {
+        guard walletDirectoryRevision == revision else { throw WalletError.directoryChanged }
+        rememberTzaAccount(record)
+        let store = walletStore
+        try store.addContract(MultisigContract(alias: record.alias, address: record.address))
+        if let loaded = try? store.load() { storedWallets = loaded }
+        await backUp()
+    }
+
+    /// Identifies the wallet directory in use: a switch, even back, changes it.
+    var currentDirectoryRevision: UUID { walletDirectoryRevision }
+
     func cachedKeyringProof(chainID: String, account: Address, publicKey: String) -> String? {
         state.keyringProofs?["\(chainID)|\(account.value)|\(publicKey)"]
     }
@@ -1885,7 +1921,7 @@ final class WalletViewModel {
         case .remote:
             guard let signer = wallet.remoteSigner, signer.address == wallet.address, let publicKey = wallet.publicKey else { return nil }
             return .remote(signer, publicKey: publicKey)
-        case .unknown, .none:
+        case .keyring, .unknown, .none:
             return nil
         }
     }

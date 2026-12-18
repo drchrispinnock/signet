@@ -44,13 +44,14 @@ extension WalletViewModel {
     /// each stateful account with its keys and signing finds them. A network without stateful
     /// accounts is asked once, for the first account.
     func checkKeyrings() async {
-        let candidates = wallets.filter { $0.keyKind != .none && !$0.isSLHDSAKey && [.tz1, .tz2, .tz3, .tz4].contains($0.address.scheme) }
+        let candidates = wallets.filter { $0.keyKind != .none && !$0.isSLHDSAKey && ($0.address.isTza || [.tz1, .tz2, .tz3, .tz4].contains($0.address.scheme)) }
         let context = ([network.name, network.rpcURL.absoluteString] + candidates.map { "\($0.alias)=\($0.address.value)" }.sorted()).joined(separator: "|")
         guard context != keyringsContext, let first = candidates.first else { return }
         keyringsContext = context
         let chain = currentChain
         guard let probe = try? await chain.accountUpgradeState(for: first.address) else { keyringsContext = nil; return }
         guard keyringsContext == context, probe.isAvailable else { return }
+        statefulNetworks.insert(statefulNetworkKey)
         let found = await withTaskGroup(of: (Wallet, AccountUpgradeState?).self) { group in
             for wallet in candidates {
                 group.addTask { (wallet, try? await chain.accountUpgradeState(for: wallet.address)) }

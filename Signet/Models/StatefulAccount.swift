@@ -7,7 +7,7 @@ import Foundation
 /// its operations with a plain signature.
 
 /// One named key of a keyring.
-struct KeyringKey: Equatable, Hashable, Sendable {
+struct KeyringKey: Equatable, Hashable, Sendable, Codable {
     let name: String
     /// Base58 public key (edpk…, SLpk…, …).
     let publicKey: String

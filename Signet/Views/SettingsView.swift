@@ -137,6 +137,7 @@ struct SettingsView: View {
     @AppStorage(Layer2Branding.key) private var layer2Branding: Layer2Branding = .etherlink
     @AppStorage(ConsolidatedBalances.key) private var consolidatedBalances = false
     @AppStorage(ShowEVMAddress.key) private var showEVMAddress = false
+    @AppStorage(TzaVisibility.key) private var tzaOnOwnNetworkOnly = true
     @AppStorage(LayerMarks.key) private var layerMarks: LayerMarks = .logos
 
     /// Features being tried out; each says what it changes.
@@ -172,6 +173,13 @@ struct SettingsView: View {
             Text(showEVMAddress
                  ? "Under the account's Tezos address, the header shows its address on \(Brand.l2)'s EVM side, once the account is linked there (Receive › EVM)."
                  : "The header shows the account's Tezos address only.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            Toggle("Show tza accounts only on their own network", isOn: $tzaOnOwnNetworkOnly)
+                .onChange(of: tzaOnOwnNetworkOnly) { model.tzaVisibilityRevision += 1 }
+            Text(tzaOnOwnNetworkOnly
+                 ? "A tza account exists only on the network it was created on, so the account list leaves it out everywhere else."
+                 : "tza accounts are listed on every network, even where they do not exist.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
         } header: {

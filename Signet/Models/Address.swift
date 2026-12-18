@@ -11,8 +11,9 @@ struct Address: Hashable, Codable, Sendable {
 
     var scheme: AddressScheme? { AddressScheme(address: value) }
 
-    /// Prefixes that denote an account something can be sent to: implicit (tz1–tz6) or contract (KT1).
-    static let accountPrefixes: Set<String> = Set(AddressScheme.allCases.map(\.rawValue)).union(["KT1"])
+    /// Prefixes that denote an account something can be sent to: implicit (tz1–tz6), tza
+    /// (protocol Vienna) or contract (KT1).
+    static let accountPrefixes: Set<String> = Set(AddressScheme.allCases.map(\.rawValue)).union(["tza", "KT1"])
 
     /// True when this is a well-formed Tezos account address: known prefix, 20-byte hash, valid checksum.
     /// Works for every scheme including tz5/tz6, which Taquito does not yet know.
@@ -24,6 +25,10 @@ struct Address: Hashable, Codable, Sendable {
     }
 
     var isContract: Bool { value.hasPrefix("KT1") }
+
+    /// A tza account (protocol Vienna): a user account whose address commits to a keyring and a
+    /// salt, with no key of its own.
+    var isTza: Bool { value.hasPrefix("tza") }
 
     /// Whether the Etherlink rollup accepts this key through its Tezos-style RPC: a scheme check
     /// only (tz1 to tz3 for now), not validity or anything about the account on chain.

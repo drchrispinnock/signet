@@ -39,6 +39,9 @@ struct AppState: Codable, Equatable, Sendable {
     /// The name each keyring key had before a change Signet made renamed it, by
     /// "<network>|<account>" then public key: shown as "was …" (the chain keeps only the current).
     var formerKeyNames: [String: [String: String]]?
+    /// The tza accounts Signet made, by address, from the moment their keys were made: what
+    /// finishing an interrupted creation needs, and on which network each account lives.
+    var tzaAccounts: [String: TzaAccount]?
 }
 
 extension AppState {

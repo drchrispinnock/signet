@@ -430,7 +430,35 @@ automatic download is off by default. The updater is not started under the test 
   account): `%set_keys` making a fresh key default and keeping the old as "previous"
   (`oogVPq6o…`), a send by the new default (`ooBLP3Fe…`), and back (`onmpCENDN…`).
   `KeyringTests` (mock); `test/keyring.cjs` rebuilds Viennanet's `add_key` and checks the
-  proofs. tza accounts are the next step. "Create proof
+  proofs.
+  **tza accounts (Vienna).** An account that is a keyring from the start, with no key of its
+  own: its address (`tza…`, `Address.isTza`, accepted by `isValidAccount`; no `AddressScheme`)
+  is the hash of the native keyring's code hash, the keyring (names and keys, no proofs) and a
+  salt of up to 32 bytes, so it is known before it exists. It lives in `contracts`, as
+  octez-client's `init tza account` keeps it, and loads as `KeyKind.keyring` (signs, but no
+  messages): every operation goes through `keyringSigner` by name. "Create tza account…" (both
+  menus after Keys…, shown by `canCreateTzaAccount`, i.e. `statefulNetworks` has the network)
+  opens `CreateTzaAccountSheet` (`WalletViewModel+Tza.swift`): `makeTzaAccount` stores
+  `<alias> (default)` (ML-DSA-44 first, `TzaAccount.defaultKeySchemes`) and `<alias> (Rescue)`
+  (SLH-DSA), each with its own optional password, draws a salt, has the bridge compute the
+  address (`tzaAddress`), keeps the record (`AppState.tzaAccounts`: alias, network, chain id,
+  salt, keys) and writes `contracts`, all before any tez move; `estimateTzaFunding` /
+  `fundTza` send tez from one of our accounts (`tzaFunders`), since the account pays for its
+  own creation; `prepareInitTza` has each key prove possession for the tza address (kept in
+  `keyringProofs`; an encrypted key without its password is `passwordsNeeded`) and estimates
+  the `init_account`; `createTza` sends it signed by `default` (the bridge's `src/tza.js`,
+  `estimateInitTza` / `sendInitTza`, a signing call, approved limits) and reads the keyring.
+  A record whose keyring has not been read is pending: the header tags it "Not created yet"
+  and the menu offers "Finish creating tza account…", which picks up at funding. Balances come
+  from the node directly (`staked_balance` answers `null`). "Show tza accounts only on their
+  own network" (`TzaVisibility`, UserDefaults `tzaOnOwnNetworkOnly`, on by default,
+  Experimental Features) leaves a recorded tza account out of `wallets` on other networks.
+  octez.js patch 0004 makes `init_account` Vienna's (`initial_keyring` with proofs, no
+  `bls_proofs` or `set_rescue_key`, signed by name with the committed keyring's hash). Live on
+  Viennanet: `tzaN71Ws…` (Ed25519 default, `opRLo54x…`, now in octez.js's fixtures and
+  `test/tza.cjs`) and, through the bridge, `tzaM2pSj…` (ML-DSA-44 default, `oohzW9nz…`; fee
+  0.0148 tez, storage 0.354 tez) then a send by its ML-DSA key (`ooqi8VtJ…`).
+  `TzaAccountTests` (mock). "Create proof
   of possession…" (both menus, after Export secret key, shown by `canProveSelectedKey`: a tz4
   account with a clear or encrypted key; Taquito's Ledger signer cannot make one) opens
   `ProofOfPossessionSheet`, which asks the password for an encrypted key, calls

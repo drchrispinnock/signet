@@ -27,7 +27,11 @@ extension WalletViewModel {
     }
 
     /// Whether the selected account is a stateful account (header tag).
-    var selectedAccountIsStateful: Bool { currentUpgradeState?.isStateful == true }
+    /// A tza account is one from its creation.
+    var selectedAccountIsStateful: Bool {
+        if let wallet = selectedWallet, wallet.address.isTza { return knownKeyring(for: wallet) != nil }
+        return currentUpgradeState?.isStateful == true
+    }
 
     /// The selected account's rescue key, when the wallet directory holds it.
     var selectedRescueKey: Wallet? {

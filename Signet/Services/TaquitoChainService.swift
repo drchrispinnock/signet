@@ -25,8 +25,9 @@ struct TaquitoChainService: ChainService {
             }
             return balance
         }
-        // Taquito rejects tz5/tz6 addresses, so ask the node directly for those.
-        if let scheme = address.scheme, !scheme.isSupported {
+        // Taquito rejects tz5/tz6 addresses, so ask the node directly for those, and for tza
+        // accounts (protocol Vienna).
+        if address.isTza || address.scheme.map({ !$0.isSupported }) == true {
             return try await directTezBalance(for: address)
         }
         let result = try await bridge.call("getTezBalances", [network.rpcURL.absoluteString, address.value])
@@ -51,7 +52,8 @@ struct TaquitoChainService: ChainService {
             throw ChainError.accountNotOnChain(address)
         }
         async let spendable = rpcMutez("spendable", for: address)
-        async let staked = rpcMutez("staked_balance", for: address)
+        // A tza account that never staked answers `null`.
+        async let staked = rpcMutez("staked_balance", for: address, nullIsZero: true)
         async let frozen = rpcMutez("unstaked_frozen_balance", for: address)
         async let finalizable = rpcMutez("unstaked_finalizable_balance", for: address)
         guard let balance = TezBalance(mutezSpendable: try await spendable, staked: try await staked,
@@ -61,19 +63,19 @@ struct TaquitoChainService: ChainService {
     }
 
     /// `GET /chains/main/blocks/head/context/contracts/<pkh>/<field>` → `"<mutez>"`.
-    private func rpcMutez(_ field: String, for address: Address) async throws -> String {
-        try await rpcMutez(field, for: address, at: network.rpcURL)
+    private func rpcMutez(_ field: String, for address: Address, nullIsZero: Bool = false) async throws -> String {
+        try await rpcMutez(field, for: address, at: network.rpcURL, nullIsZero: nullIsZero)
     }
 
-    private func rpcMutez(_ field: String, for address: Address, at node: URL) async throws -> String {
+    private func rpcMutez(_ field: String, for address: Address, at node: URL, nullIsZero: Bool = false) async throws -> String {
         let url = node.appendingPathComponent("chains/main/blocks/head/context/contracts/\(address.value)/\(field)")
         let reply = try await BoundedHTTP.data(for: URLRequest(url: url), session: session, limit: Self.smallReplyBytes)
         guard reply.isSuccess else {
             throw RPCError(status: reply.status, field: field, address: address, body: String(data: reply.data, encoding: .utf8) ?? "")
         }
-        guard let text = try JSONSerialization.jsonObject(with: reply.data, options: [.fragmentsAllowed]) as? String else {
-            throw URLError(.cannotParseResponse)
-        }
+        let value = try JSONSerialization.jsonObject(with: reply.data, options: [.fragmentsAllowed])
+        if nullIsZero, value is NSNull { return "0" }
+        guard let text = value as? String else { throw URLError(.cannotParseResponse) }
         return text
     }
 
@@ -521,6 +523,33 @@ struct TaquitoChainService: ChainService {
         try await verifyChain()
         let result = try await signing {
             try await bridge.sign("sendNamedTransaction", [network.rpcURL.absoluteString, signer.bridgeSpec, source.value, keyName, call.json, limits.json])
+        }
+        guard let sent = SentOperation(result) else { throw UpgradeError.unexpectedReply(String(describing: result)) }
+        return sent
+    }
+
+    func tzaAddress(keys: [KeyringKey], salt: String) async throws -> Address {
+        let r = try await TaquitoBridge.BridgeError.typed { try await bridge.call("tzaAddress", [TzaAccount.keysJSON(keys), salt]) }
+        guard let value = r.stringValue, Address(value).isTza, Address(value).isValidAccount else { throw UpgradeError.unexpectedReply(String(describing: r)) }
+        return Address(value)
+    }
+
+    func estimateInitTza(_ account: TzaAccount, keys: [ProvenKey], signingPublicKey: String) async throws -> TokenTransferEstimate {
+        try await verifyChain()
+        let result = try await TaquitoBridge.BridgeError.typed {
+            try await bridge.call("estimateInitTza", [network.rpcURL.absoluteString, signingPublicKey, account.address.value, TzaAccount.keysJSON(keys), account.salt], timeout: 120)
+        }
+        guard let fee = Mutez.toTez(result["feeMutez"]?.stringValue), let burn = Mutez.toTez(result["burnMutez"]?.stringValue),
+              let limits = BatchLimits(result["limits"]), limits.operations.count == 1
+        else { throw TaquitoBridge.BridgeError.javaScript("unexpected estimate payload: \(String(describing: result))") }
+        return TokenTransferEstimate(fee: fee, burn: burn, limits: limits)
+    }
+
+    func sendInitTza(_ account: TzaAccount, keys: [ProvenKey], signer: SigningKey, limits: BatchLimits) async throws -> SentOperation {
+        guard case .stateful(_, let source, _) = signer, source == account.address, limits.operations.count == 1 else { throw KeyringError.cannotSign }
+        try await verifyChain()
+        let result = try await signing {
+            try await bridge.sign("sendInitTza", [network.rpcURL.absoluteString, signer.bridgeSpec, account.address.value, TzaAccount.keysJSON(keys), account.salt, limits.json])
         }
         guard let sent = SentOperation(result) else { throw UpgradeError.unexpectedReply(String(describing: result)) }
         return sent

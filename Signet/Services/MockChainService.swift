@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// Static data matching the sketch in spec/EXAMPLE.png. Used for previews and tests.
@@ -132,6 +133,11 @@ struct MockChainService: ChainService {
     nonisolated(unsafe) static var namedCalls: [(call: NamedCall, keyName: String)] = []
 
     func accountUpgradeState(for address: Address) async throws -> AccountUpgradeState {
+        if address.isTza {
+            let keyring = Self.tzaKeyrings[address]
+            return AccountUpgradeState(upgrader: StatefulAccount.upgrader, chainID: "NetXMockChainId1",
+                                       authenticatorHash: keyring.map { _ in String(repeating: "cd", count: 32) }, keyring: keyring)
+        }
         let rescue = Self.upgradedAccounts[address]
         let added = Self.addedKeys[address] ?? []
         return AccountUpgradeState(
@@ -145,6 +151,26 @@ struct MockChainService: ChainService {
         guard case .secret(let key, let passphrase, _) = signer else { throw KeyringError.cannotSign }
         if key.contains("esk"), passphrase != "correct horse" { throw ChainError.wrongPassphrase }
         return "sigMockKeyringProof"
+    }
+
+    /// tza accounts created so far in this process, with their keyrings.
+    nonisolated(unsafe) static var tzaKeyrings: [Address: [KeyringKey]] = [:]
+
+    func tzaAddress(keys: [KeyringKey], salt: String) async throws -> Address {
+        let digest = SHA256.hash(data: Data((TzaAccount.keysJSON(keys) + salt).utf8))
+        return Address(Base58.checkEncode(prefix: [6, 161, 241], payload: Array(digest.prefix(20))))
+    }
+
+    func estimateInitTza(_ account: TzaAccount, keys: [ProvenKey], signingPublicKey: String) async throws -> TokenTransferEstimate {
+        guard try await tzaAddress(keys: account.keys, salt: account.salt) == account.address else { throw TzaError.unknown(account.address.value) }
+        return TokenTransferEstimate(fee: Decimal(string: "0.0148")!, burn: Decimal(string: "0.354")!, limits: BatchLimits(operations: [.init(feeMutez: "14820", gasLimit: 4390, storageLimit: 1416)]))
+    }
+
+    func sendInitTza(_ account: TzaAccount, keys: [ProvenKey], signer: SigningKey, limits: BatchLimits) async throws -> SentOperation {
+        guard case .stateful(let inner, let source, _) = signer, source == account.address else { throw KeyringError.cannotSign }
+        if case .secret(let key, let passphrase, _) = inner, key.contains("esk"), passphrase != "correct horse" { throw ChainError.wrongPassphrase }
+        Self.tzaKeyrings[account.address] = account.keys
+        return SentOperation(hash: "ooMockInitTza")
     }
 
     func estimateNamedCall(_ call: NamedCall, from source: Address, keyName: String, signingPublicKey: String) async throws -> TransferEstimate {
