@@ -29,6 +29,22 @@ struct AppState: Codable, Equatable, Sendable {
     /// Set once Layer 2 has been switched on for the networks where it became the default
     /// (0.9.23); see `turnLayer2OnOnce()`.
     var layer2TurnedOnByDefault: Bool?
+    /// The key of a stateful account's keyring chosen to sign its layer 1 operations ("Signs
+    /// with"), as its public key, by "<network>|<address>"; only where another than the
+    /// account's own key was chosen.
+    var preferredSigningKeys: [String: String]?
+    /// Keyring proofs Signet made, by "<chain id>|<account>|<public key>": not secret, and kept so
+    /// that replacing a keyring later need not open every key again (the rescue key above all).
+    var keyringProofs: [String: String]?
+    /// The name each keyring key had before a change Signet made renamed it, by
+    /// "<network>|<account>" then public key: shown as "was …" (the chain keeps only the current).
+    var formerKeyNames: [String: [String: String]]?
+    /// The tza accounts Signet made, by address, from the moment their keys were made: what
+    /// finishing an interrupted creation needs, and on which network each account lives.
+    var tzaAccounts: [String: TzaAccount]?
+    /// tza addresses added to the address book: watch-only, though `contracts` names them like
+    /// the user's own tza accounts.
+    var watchedTza: [String]?
 }
 
 extension AppState {

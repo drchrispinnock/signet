@@ -9,6 +9,7 @@ import { WalletClient } from "@tezos-x/octez.connect-wallet";
 import { Serializer, setDebugEnabled, getSenderId } from "@tezos-x/octez.connect-core";
 import { Storage, defaultValues as storageDefaults } from "@tezos-x/octez.connect-types";
 import { TezosToolkit } from "@tezos-x/octez.js";
+import { StatefulAccountSigner } from "@tezos-x/octez.js";
 import { signerFor, readOnlySigner } from "./signers.js";
 import { RpcClient } from "@tezos-x/octez.js-rpc";
 import { localForger } from "@tezos-x/octez.js-local-forging";
@@ -530,6 +531,9 @@ export async function octezConnectExecute(rpcUrl, signerSpec, preparedJson, expe
   }
   const forged = await localForger.forge({ branch, contents });
   const signer = await signerFor(signerSpec);
+  // These operations were priced for a plain signature: a key of a stateful account's keyring
+  // (a named-key signature) is not offered here yet.
+  if (signer instanceof StatefulAccountSigner) throw new Error("Only Send and keyring changes can be signed with another key of a stateful account's keyring yet");
   const source = await signer.publicKeyHash();
   if (contents.some(c => c.source !== source)) throw new Error("The prepared source is not the signing account");
   if (contents[0].kind === "reveal" && contents[0].public_key !== await signer.publicKey()) throw new Error("The prepared reveal is not the signing key");

@@ -41,7 +41,7 @@ struct ReceiveSheet: View {
         }
     }
     private var qrImage: NSImage? { address.flatMap { QRCode.image(for: $0, size: 220) } }
-    private var needsPassphrase: Bool { model?.needsPassphrase(for: wallet) ?? (wallet.keyKind == .encrypted) }
+    private var needsPassphrase: Bool { model?.needsOwnPassphrase(for: wallet) ?? (wallet.keyKind == .encrypted) }
 
     var body: some View {
         VStack(spacing: 16) {

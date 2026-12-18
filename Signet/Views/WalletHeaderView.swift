@@ -43,10 +43,14 @@ struct WalletIdentityView: View {
                     if wallet.keyKind == .airgap { airGapTag }
                     if wallet.keyKind == .remote { remoteTag }
                     if wallet.isSessionOnly { sessionTag }
+                    if model.isRescueKey(wallet) { rescueKeyTag }
+                    if model.selectedAccountIsStateful { statefulTag }
+                    if let held = model.keyringAccount(holding: wallet) { keyringKeyTag(held) }
                 }
                 .fixedSize()
                 .padding(.leading, 2)
             }
+            signsWithLine
             if showsEVMAddress, let evm = model.linkedEVMAddress.flatMap({ try? EVMAddress($0) }) {
                 evmLine(evm)
             }
@@ -64,7 +68,13 @@ struct WalletIdentityView: View {
     /// The alias doubles as the wallet switcher.
     private var walletPicker: some View {
         Menu {
-            let mine = model.wallets.filter { $0.keyKind != .none }
+            // Keys of the wallet's stateful accounts are reached through Keys…, not listed here.
+            let folded = model.foldedKeyIDs
+            let shown = model.wallets.filter { !folded.contains($0.id) || $0.id == wallet.id }
+            let keyHolders = model.keyringKeyHolders
+            let mine = shown.filter { $0.keyKind != .none && !$0.isSLHDSAKey && !keyHolders.contains($0.id) }
+            let keyringKeys = shown.filter { keyHolders.contains($0.id) }
+            let rescueKeys = shown.filter { $0.keyKind != .none && $0.isSLHDSAKey && !keyHolders.contains($0.id) }
             let book = model.wallets.filter { $0.keyKind == .none && !$0.address.isContract }
             let contracts = model.wallets.filter { $0.address.isContract }
             if !mine.isEmpty {
@@ -75,6 +85,12 @@ struct WalletIdentityView: View {
             }
             if !contracts.isEmpty {
                 Section("Contracts") { ForEach(contracts) { pickerItem($0) } }
+            }
+            if !keyringKeys.isEmpty {
+                Section("Keyring keys") { ForEach(keyringKeys) { pickerItem($0) } }
+            }
+            if !rescueKeys.isEmpty {
+                Section("Rescue keys") { ForEach(rescueKeys) { pickerItem($0) } }
             }
         } label: {
             HStack(spacing: 6) {
@@ -99,6 +115,76 @@ struct WalletIdentityView: View {
             .padding(.vertical, 2)
             .background(Capsule().fill(.quaternary))
             .foregroundStyle(.secondary)
+    }
+
+    private var statefulTag: some View {
+        Label("Stateful", systemImage: "key.2.on.ring")
+            .font(.caption2.weight(.semibold))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(Capsule().fill(.quaternary))
+            .foregroundStyle(.secondary)
+            .help(model.selectedRescueKey.map { "A stateful account: its keyring holds its key and the rescue key “\($0.alias)”." }
+                  ?? "A stateful account: its keyring holds its key and a rescue key, which is not in this wallet directory.")
+    }
+
+    /// "Signs with" under the address of a stateful account with more than one key Signet can
+    /// sign with: which key of its keyring signs its layer 1 operations, and a menu to change it.
+    @ViewBuilder private var signsWithLine: some View {
+        let options = model.signingKeyOptions(for: wallet)
+        if model.selectedAccountIsStateful, options.count > 1, let current = model.operationSigningKey(of: wallet) {
+            Menu {
+                ForEach(options, id: \.key) { option in
+                    Button {
+                        model.chooseSigningKey(option.key, for: wallet)
+                    } label: {
+                        if option.key == current.key {
+                            Label(signingLabel(option.key, held: option.wallet), systemImage: "checkmark")
+                        } else {
+                            Text(signingLabel(option.key, held: option.wallet))
+                        }
+                    }
+                }
+                Divider()
+                Button("Keys…") { model.isPresentingKeyring = true }
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "signature").foregroundStyle(.secondary)
+                    Text("Signs with “\(current.key.name)”").foregroundStyle(.secondary)
+                    Text(current.key.schemeName).foregroundStyle(.tertiary)
+                    Image(systemName: "chevron.down").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                }
+                .font(.callout)
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help("The key of this account's keyring that signs its operations on Tezos. Another key signs by name; Etherlink is always signed by the account's own key.")
+        }
+    }
+
+    private func signingLabel(_ key: KeyringKey, held: Wallet) -> String {
+        "\(key.name) · \(key.schemeName)" + (held.id == wallet.id ? "" : " · “\(held.alias)”")
+    }
+
+    private func keyringKeyTag(_ held: (account: Wallet, key: KeyringKey)) -> some View {
+        Label("Keyring key", systemImage: "key.horizontal")
+            .font(.caption2.weight(.semibold))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(Capsule().fill(.quaternary))
+            .foregroundStyle(.secondary)
+            .help("The key “\(held.key.name)” of \(held.account.alias)'s keyring. It signs for that account; its own address is a separate one.")
+    }
+
+    private var rescueKeyTag: some View {
+        Label("Rescue key", systemImage: "lifepreserver")
+            .font(.caption2.weight(.semibold))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(Capsule().fill(.quaternary))
+            .foregroundStyle(.secondary)
+            .help("A post-quantum SLH-DSA key, the rescue key of a stateful account. Its own tz6 address holds no tez; keep the key and its backups safe.")
     }
 
     private var watchOnlyTag: some View {
@@ -254,6 +340,20 @@ struct OperationsMenuItems: View {
             if model.canProveSelectedKey {
                 Button("Create proof of possession…") { model.isPresentingProofOfPossession = true }
             }
+            if model.canProveConsensusKey {
+                Button("Create consensus key proof…") { model.isPresentingConsensusKeyProof = true }
+            }
+            if model.canUpgradeSelectedAccount {
+                Button("Upgrade to stateful account…") { model.isPresentingUpgrade = true }
+            }
+            if model.canManageSelectedKeyring {
+                Button("Keys…") { model.isPresentingKeyring = true }
+            }
+            if model.canPrintTzaAccountSheet {
+                Button("Print Account Sheet…") {
+                    Task { if let sheet = try? await model.tzaAccountSheet() { TzaAccountSheetPage.print(sheet) } }
+                }
+            }
             Divider()
             Button("Add address…") { model.isPresentingAddAddress = true }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
@@ -283,8 +383,11 @@ struct OperationsMenuItems: View {
             Button("Sign multisig transaction…") { model.isPresentingSignMultisig = true }
             Button("Submit multisig transaction…") { model.isPresentingSubmitMultisig = true }
             Divider()
-            Button("Baking…") { model.isPresentingBaking = true }
-                .disabled(model.selectedWallet == nil)
+            // A tza account cannot be a delegate: the protocol names bakers by key hash.
+            if model.selectedWallet?.address.isTza != true {
+                Button("Baking…") { model.isPresentingBaking = true }
+                    .disabled(model.selectedWallet == nil)
+            }
             if model.canGovern {
                 Button("Governance…") { model.isPresentingGovernance = true }
             }

@@ -245,7 +245,7 @@ struct DAppRequestSheet: View {
     private var needsPassphrase: Bool {
         switch request {
         case .operation(_, _, _, _, let source, _), .signPayload(_, _, let source, _, _):
-            return model.needsPassphrase(for: dapps.wallet(for: source))
+            return model.needsOwnPassphrase(for: dapps.wallet(for: source))
         default:
             return false
         }

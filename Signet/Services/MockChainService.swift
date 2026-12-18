@@ -1,11 +1,16 @@
+import CryptoKit
 import Foundation
 
 /// Static data matching the sketch in spec/EXAMPLE.png. Used for previews and tests.
 struct MockChainService: ChainService {
     static let captainStake = Address("tz1dCaMnnMJk76UodjewCK67ABiXWjcKj73N")
 
+    /// Addresses the mock chain has never seen (tests of keys in use on a network).
+    nonisolated(unsafe) static var unseenAccounts: Set<Address> = []
+
     func tezBalance(for address: Address) async throws -> TezBalance {
-        TezBalance(spendable: Decimal(string: "1361.43")!, staked: 3000)
+        if Self.unseenAccounts.contains(address) { throw ChainError.accountNotOnChain(address) }
+        return TezBalance(spendable: Decimal(string: "1361.43")!, staked: 3000)
     }
 
     func etherlinkBalance(for address: Address) async throws -> Decimal {
@@ -120,6 +125,99 @@ struct MockChainService: ChainService {
     func sendOutboxExecution(from wallet: Wallet, signer: SigningKey, execution: OutboxExecution, limits: OperationLimits) async throws -> SentOperation {
         if wallet.keyKind == .encrypted, case .secret(_, let passphrase, _) = signer, passphrase != "correct horse" { throw ChainError.wrongPassphrase }
         return SentOperation(hash: "ooMockOutbox")
+    }
+
+    /// Accounts upgraded so far in this process, with their rescue keys.
+    nonisolated(unsafe) static var upgradedAccounts: [Address: String] = [:]
+    /// Keys added to the keyrings of upgraded accounts, newest first (as `%add_key` puts them).
+    nonisolated(unsafe) static var addedKeys: [Address: [KeyringKey]] = [:]
+    /// The public keys of accounts as `accountUpgradeState` names their `default` key.
+    nonisolated(unsafe) static var defaultKeys: [Address: String] = [:]
+    /// Named calls sent so far, with the key that signed them.
+    nonisolated(unsafe) static var namedCalls: [(call: NamedCall, keyName: String)] = []
+
+    func accountUpgradeState(for address: Address) async throws -> AccountUpgradeState {
+        if address.isTza {
+            let keyring = Self.tzaKeyrings[address]
+            return AccountUpgradeState(upgrader: StatefulAccount.upgrader, chainID: "NetXMockChainId1",
+                                       authenticatorHash: keyring.map { _ in String(repeating: "cd", count: 32) }, keyring: keyring)
+        }
+        let rescue = Self.upgradedAccounts[address]
+        let added = Self.addedKeys[address] ?? []
+        return AccountUpgradeState(
+            upgrader: StatefulAccount.upgrader, chainID: "NetXMockChainId1",
+            authenticatorHash: rescue.map { _ in String(repeating: added.isEmpty ? "ab" : String(format: "%02x", added.count), count: 32) },
+            keyring: rescue.map { added + [KeyringKey(name: StatefulAccount.defaultKeyName, publicKey: Self.defaultKeys[address] ?? "edpkMock"), KeyringKey(name: StatefulAccount.rescueKeyName, publicKey: $0)] }
+        )
+    }
+
+    func keyringProof(by signer: SigningKey, for account: Address) async throws -> String {
+        guard case .secret(let key, let passphrase, _) = signer else { throw KeyringError.cannotSign }
+        if key.contains("esk"), passphrase != "correct horse" { throw ChainError.wrongPassphrase }
+        return "sigMockKeyringProof"
+    }
+
+    /// tza accounts created so far in this process, with their keyrings.
+    nonisolated(unsafe) static var tzaKeyrings: [Address: [KeyringKey]] = [:]
+
+    func tzaAddress(keys: [KeyringKey], salt: String) async throws -> Address {
+        let digest = SHA256.hash(data: Data((TzaAccount.keysJSON(keys) + salt).utf8))
+        return Address(Base58.checkEncode(prefix: [6, 161, 241], payload: Array(digest.prefix(20))))
+    }
+
+    func estimateInitTza(_ account: TzaAccount, keys: [ProvenKey], signingPublicKey: String) async throws -> TokenTransferEstimate {
+        guard try await tzaAddress(keys: account.keys, salt: account.salt) == account.address else { throw TzaError.unknown(account.address.value) }
+        return TokenTransferEstimate(fee: Decimal(string: "0.0148")!, burn: Decimal(string: "0.354")!, limits: BatchLimits(operations: [.init(feeMutez: "14820", gasLimit: 4390, storageLimit: 1416)]))
+    }
+
+    func sendInitTza(_ account: TzaAccount, keys: [ProvenKey], signer: SigningKey, limits: BatchLimits) async throws -> SentOperation {
+        guard case .stateful(let inner, let source, _) = signer, source == account.address else { throw KeyringError.cannotSign }
+        if case .secret(let key, let passphrase, _) = inner, key.contains("esk"), passphrase != "correct horse" { throw ChainError.wrongPassphrase }
+        Self.tzaKeyrings[account.address] = account.keys
+        return SentOperation(hash: "ooMockInitTza")
+    }
+
+    func estimateNamedCall(_ call: NamedCall, from source: Address, keyName: String, signingPublicKey: String) async throws -> TransferEstimate {
+        TransferEstimate(fee: Decimal(string: "0.0025")!, burn: 0, total: Decimal(string: "0.0025")!, gasLimit: 2400, storageLimit: 0,
+                         limits: OperationLimits(feeMutez: "2500", gasLimit: 2400, storageLimit: 0))
+    }
+
+    func sendNamedCall(_ call: NamedCall, from source: Address, keyName: String, signer: SigningKey, limits: OperationLimits) async throws -> SentOperation {
+        guard case .stateful(let inner, let account, let name) = signer, account == source, name == keyName else { throw KeyringError.cannotSign }
+        if case .secret(let key, let passphrase, _) = inner, key.contains("esk"), passphrase != "correct horse" { throw ChainError.wrongPassphrase }
+        Self.namedCalls.append((call, keyName))
+        switch call {
+        case .addKey(let name, let publicKey, _): Self.addedKeys[source, default: []].insert(KeyringKey(name: name, publicKey: publicKey), at: 0)
+        case .removeKey(let name): Self.addedKeys[source]?.removeAll { $0.name == name }
+        case .setKeys(let keys) where source.isTza:
+            Self.tzaKeyrings[source] = keys.map { KeyringKey(name: $0.name, publicKey: $0.publicKey) }
+        case .setKeys(let keys):
+            if let key = keys.first(where: { $0.name == StatefulAccount.defaultKeyName }) { Self.defaultKeys[source] = key.publicKey }
+            Self.addedKeys[source] = keys.filter { $0.name != StatefulAccount.defaultKeyName && $0.name != StatefulAccount.rescueKeyName }
+                .map { KeyringKey(name: $0.name, publicKey: $0.publicKey) }
+        case .transfer: break
+        }
+        return SentOperation(hash: "ooMockNamedCall")
+    }
+
+    func signAccountUpgrade(account: SigningKey, rescue: SigningKey) async throws -> AccountUpgrade {
+        guard case .secret(let accountKey, let passphrase, let address) = account, case .secret(let rescueKey, _, _) = rescue else { throw UpgradeError.cannotUpgrade }
+        if accountKey.hasPrefix("edesk"), passphrase != "correct horse" { throw ChainError.wrongPassphrase }
+        guard let key = StatefulAccount.rescuePublicKey(ofSecretKey: rescueKey) else { throw ChainError.wrongPassphrase }
+        return AccountUpgrade(chainID: "NetXMockChainId1", account: address, rescuePublicKey: key, rescueProof: "SLsigMockProof", acknowledgment: "edsigMockAcknowledgment",
+                              statement: "Tezos: upgrade account \(address.value) on chain NetXMockChainId1 to a stateful account with rescue key \(key).")
+    }
+
+    func estimateAccountUpgrade(from wallet: Wallet, upgrade: AccountUpgrade) async throws -> TransferEstimate {
+        TransferEstimate(fee: Decimal(string: "0.008653")!, burn: Decimal(string: "0.034")!, total: Decimal(string: "0.042653")!, gasLimit: 4980, storageLimit: 136,
+                         limits: OperationLimits(feeMutez: "8653", gasLimit: 4980, storageLimit: 136))
+    }
+
+    func sendAccountUpgrade(from wallet: Wallet, signer: SigningKey, upgrade: AccountUpgrade, limits: OperationLimits) async throws -> SentOperation {
+        if wallet.keyKind == .encrypted, case .secret(_, let passphrase, _) = signer, passphrase != "correct horse" { throw ChainError.wrongPassphrase }
+        Self.upgradedAccounts[wallet.address] = upgrade.rescuePublicKey
+        if let key = wallet.publicKey { Self.defaultKeys[wallet.address] = key }
+        return SentOperation(hash: "ooMockUpgrade")
     }
 
     /// Accounts linked so far in this process; a link call adds the sender.

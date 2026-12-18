@@ -9,7 +9,8 @@ exports.load = async function(file, substitutions = [], globals = {}, configured
     source = source.replace(before, after);
   }
   const result = await build({stdin:{contents:source,resolveDir:path.resolve(__dirname,'../src'),sourcefile:file},bundle:true,write:false,format:'iife',globalName:'API',platform:'browser',target:'safari17'});
-  const context = {console:{log(){},warn(){},error(){}},Buffer,URL,Headers,Request,Response,TextEncoder,TextDecoder,setTimeout,clearTimeout,...globals};
+  // A fetch that refuses the network: octez.js's HTTP client looks for one when it loads.
+  const context = {console:{log(){},warn(){},error(){}},Buffer,URL,Headers,Request,Response,TextEncoder,TextDecoder,setTimeout,clearTimeout,fetch:async()=>{throw new Error('network prohibited');},...globals};
   vm.createContext(context); vm.runInContext(result.outputFiles[0].text, context); configured(context);
   return context.API;
 };

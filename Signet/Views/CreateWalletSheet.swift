@@ -12,6 +12,11 @@ struct CreateWalletSheet: View {
     @State private var confirmPassword = ""
     @State private var errorMessage: String?
     @FocusState private var aliasFocused: Bool
+    /// Whether the network has stateful accounts (asked when the sheet opens), and whether the
+    /// new account is to be one: a tza account with an ML-DSA-44 `default` key.
+    @State private var offersStateful = false
+    @State private var stateful = false
+    @State private var creatingStateful = false
 
     init(model: WalletViewModel) {
         self.model = model
@@ -27,7 +32,7 @@ struct CreateWalletSheet: View {
         if password != confirmPassword { return "The passwords do not match." }
         return nil
     }
-    private var canCreate: Bool { !trimmedAlias.isEmpty && scheme.canCreateAccount && !model.isCreatingWallet && passwordProblem == nil }
+    private var canCreate: Bool { !trimmedAlias.isEmpty && (stateful || scheme.canCreateAccount) && !model.isCreatingWallet && !creatingStateful && passwordProblem == nil }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -39,9 +44,21 @@ struct CreateWalletSheet: View {
                     .focused($aliasFocused)
                     .onSubmit { if canCreate { create() } }
 
-                Picker("Key type", selection: $scheme) {
-                    ForEach(AddressScheme.allCases.filter(\.canCreateAccount), id: \.self) { option in
-                        Text(option == .tz1 ? "\(option.rawValue) · \(option.displayName) (recommended)" : "\(option.rawValue) · \(option.displayName)").tag(option)
+                if offersStateful {
+                    Picker("Kind", selection: $stateful) {
+                        Text("Account (tz1 to tz4)").tag(false)
+                        Text("Stateful account (tza, post-quantum)").tag(true)
+                    }
+                }
+                if stateful {
+                    Label("A stateful account's address comes from its keyring, not from a key. It starts with one ML-DSA-44 key named “default” and a rescue key. Fund it, then set it up from the dashboard: its first operation creates it on chain, paid from its own tez. Add other keys later with Keys….", systemImage: "key.horizontal")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Picker("Key type", selection: $scheme) {
+                        ForEach(AddressScheme.allCases.filter(\.canCreateAccount), id: \.self) { option in
+                            Text(option == .tz1 ? "\(option.rawValue) · \(option.displayName) (recommended)" : "\(option.rawValue) · \(option.displayName)").tag(option)
+                        }
                     }
                 }
 
@@ -52,7 +69,9 @@ struct CreateWalletSheet: View {
                     if let passwordProblem, !password.isEmpty {
                         Text(passwordProblem).font(.callout).foregroundStyle(.secondary)
                     }
-                    Text("You will be asked for this password every time the key signs. It cannot be recovered; if you lose it the key is lost.")
+                    Text(stateful
+                         ? "The password protects the “default” key, asked every time it signs, and the rescue key. It cannot be recovered; if you lose it the keys are lost."
+                         : "You will be asked for this password every time the key signs. It cannot be recovered; if you lose it the key is lost.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 } else {
@@ -74,9 +93,9 @@ struct CreateWalletSheet: View {
             }
 
             HStack {
-                if model.isCreatingWallet {
+                if model.isCreatingWallet || creatingStateful {
                     ProgressView().controlSize(.small)
-                    Text("Generating key…").font(.callout).foregroundStyle(.secondary)
+                    Text(creatingStateful ? "Generating keys…" : "Generating key…").font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }
@@ -90,12 +109,20 @@ struct CreateWalletSheet: View {
         .padding(20)
         .frame(width: 480)
         .onAppear { aliasFocused = true }
+        .task { offersStateful = await model.networkHasStatefulAccounts() }
     }
 
     private func create() {
         errorMessage = nil
         Task {
             do {
+                if stateful {
+                    creatingStateful = true
+                    defer { creatingStateful = false }
+                    try await model.createTzaAccount(alias: trimmedAlias, passphrase: encrypt ? password : nil)
+                    dismiss()
+                    return
+                }
                 try await model.createWallet(alias: trimmedAlias, scheme: scheme, passphrase: encrypt ? password : nil)
                 dismiss()
             } catch {

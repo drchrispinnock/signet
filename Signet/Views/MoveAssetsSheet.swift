@@ -135,7 +135,7 @@ struct MoveAssetsSheet: View {
                     if !plan.notes.isEmpty {
                         Section { ForEach(plan.notes, id: \.self) { Text($0).font(.callout).foregroundStyle(.orange) } }
                     }
-                    if let source, source.keyKind == .encrypted { PasswordField(model: model, wallet: source, text: $passphrase) }
+                    if let source = source.map(model.walletThatSigns), source.keyKind == .encrypted { PasswordField(model: model, wallet: source, text: $passphrase) }
                 }
                 .formStyle(.grouped)
                 .frame(maxHeight: 360)

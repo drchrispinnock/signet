@@ -52,6 +52,9 @@ enum TezosPrefix {
     static let p2pk: [UInt8] = [3, 178, 139, 127]
     static let blsk: [UInt8] = [3, 150, 192, 40]
     static let blpk: [UInt8] = [6, 149, 135, 204]
+    /// SLH-DSA-SHA2-128s (protocol Vienna): the 64-byte FIPS 205 secret key, the 32-byte public key.
+    static let slsk: [UInt8] = [130, 168, 237]
+    static let slpk: [UInt8] = [8, 203, 35, 64]
 }
 
 extension Base58 {

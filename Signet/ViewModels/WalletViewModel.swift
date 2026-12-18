@@ -86,7 +86,21 @@ final class WalletViewModel {
     /// Every account: those from the wallet directory (accounts, address book, contracts), then
     /// the keys held for this session only. Assigning replaces the stored part.
     private(set) var wallets: [Wallet] {
-        get { storedWallets + sessionWallets }
+        // A tza account Signet made lives on one network: elsewhere it is left out (TzaVisibility).
+        get {
+            _ = tzaVisibilityRevision
+            let watched = Set(state.watchedTza ?? [])
+            let all = (storedWallets + sessionWallets).map { wallet in
+                // A tza address in the address book holds no key of its keyring.
+                guard wallet.address.isTza, watched.contains(wallet.address.value) else { return wallet }
+                var entry = wallet
+                entry.keyKind = .none
+                return entry
+            }
+            guard TzaVisibility.isOn else { return all }
+            let hiddenKeys = memberKeysElsewhere(in: all)
+            return all.filter { !isTzaElsewhere($0) && !hiddenKeys.contains($0.id) }
+        }
         set { storedWallets = newValue.filter { !$0.isSessionOnly } }
     }
     private var storedWallets: [Wallet]
@@ -225,6 +239,13 @@ final class WalletViewModel {
     /// remote signer holds (octez-signer makes it on request): the proof is the key's signature
     /// over its own public key, and Taquito's Ledger signer cannot make one.
     var canProveSelectedKey: Bool { selectedWallet?.scheme == .tz4 && (canExportSelectedKey || selectedWallet?.remoteSigner != nil) }
+    /// Create consensus key proof is for a tz1–tz4 account whose key Signet holds in software:
+    /// the bridge signs Vienna's proof with it (a Ledger or remote signer makes it where it lives).
+    var canProveConsensusKey: Bool {
+        guard let wallet = selectedWallet, !wallet.address.isTza, [.tz1, .tz2, .tz3, .tz4].contains(wallet.scheme) else { return false }
+        return Self.canProveConsensusKey(wallet)
+    }
+    var isPresentingConsensusKeyProof = false
     var isPresentingGovernance = false
     var isPresentingBridge = false
     var isPresentingMoveAssets = false
@@ -269,6 +290,31 @@ final class WalletViewModel {
     var isPresentingNetworks = false
     var isPresentingShieldSettings = false
     var isPresentingBuy = false
+    var isPresentingUpgrade = false
+    /// The Keys sheet of a stateful account (`KeyringSheet`).
+    var isPresentingKeyring = false
+    var isPresentingTzaSetup = false
+    /// Bumped when Settings changes `TzaVisibility`, so the account list is drawn again.
+    var tzaVisibilityRevision = 0
+    /// Keys of stateful accounts on other networks, checked on a network's node: whether each is
+    /// in use there (a balance or a revealed key), by "<network>|<node>|<address>".
+    var memberKeyUse: [String: Bool] = [:]
+    /// Every account, before stateful accounts and keys of other networks are left out.
+    var allWallets: [Wallet] { storedWallets + sessionWallets }
+    /// The keyrings of stateful accounts as last read (`AccountUpgradeState`), by network, node
+    /// and account (`keyringKey`): how `signingKey(for:)` and the account menu find an account's
+    /// keys.
+    var knownKeyrings: [String: AccountUpgradeState] = [:]
+    /// The networks (by "<name>|<node>") whose protocol was found to have stateful accounts.
+    var statefulNetworks: Set<String> = []
+    /// The network, node and account list `checkKeyrings` last read every keyring for.
+    var keyringsContext: String?
+    /// Bumped when a "Signs with" choice changes, so views reading it redraw.
+    var signingChoiceRevision = 0
+    /// Where the selected account stands on stateful accounts (`WalletViewModel+Upgrade.swift`),
+    /// and the account, network and node it was read for.
+    var accountUpgradeState: AccountUpgradeState?
+    var accountUpgradeStateKey: String?
 
     /// Governance is for bakers whose key we can sign with, and, with Layer 2 on, for an
     /// account that is some baker's Etherlink voting key.
@@ -696,6 +742,9 @@ final class WalletViewModel {
     private var proposalStore: any MultisigProposalStore
     private(set) var isConnectingLedger = false
     private var walletStore: any WalletStore
+    /// The key store and generator, for the flows kept in their own files (`WalletViewModel+Upgrade.swift`).
+    var currentWalletStore: any WalletStore { walletStore }
+    var currentKeyGenerator: KeyGenerator { keyGenerator }
     private var stateStore: any AppStateStore
     private var state: AppState
     /// An octez-client directory to offer for import, or `nil` to never offer.
@@ -835,7 +884,7 @@ final class WalletViewModel {
             // Only a Layer 2 the user turned on in Networks is served, on the node in use there.
             layer2: { [unowned self] in self.offeredNetworks.compactMap { self.resolved($0).layer2 } },
             wallets: { [unowned self] in self.wallets },
-            signer: { [unowned self] wallet, passphrase in try self.signingKey(for: wallet, passphrase: passphrase) }
+            signer: { [unowned self] wallet, passphrase in try self.plainSigningKey(for: wallet, passphrase: passphrase) }
         )
     }
 
@@ -969,6 +1018,9 @@ final class WalletViewModel {
         // apart from it, so a failing balance or history read cannot hide Governance.
         async let votingKeys: Void = checkEtherlinkVotingKeys()
         async let evmAlias: Void = refreshLinkedEVMAddress()
+        async let upgradeState: Void = refreshAccountUpgradeState()
+        async let keyrings: Void = checkKeyrings()
+        async let memberKeys: Void = checkMemberKeys()
 
         struct Snapshot {
             var tezBalance: TezBalance?
@@ -1014,6 +1066,9 @@ final class WalletViewModel {
 
         await votingKeys
         await evmAlias
+        await upgradeState
+        await keyrings
+        await memberKeys
         // Publish only into the context the load was started for.
         guard currentContext == mine else { return }
         isLoading = false
@@ -1127,11 +1182,147 @@ final class WalletViewModel {
         await backUp()
     }
 
+    /// Writes a new rescue key (protocol Vienna) under a free `<account alias>-rescue` alias, as
+    /// octez-client keeps one, encrypted with `passphrase` when one is given, and backs the
+    /// directory up. The selection does not change. The key is on disk before it signs anything.
+    /// Makes a key of `scheme` for a stateful account's keyring and stores it under `alias`,
+    /// encrypted with `passphrase` when one is given, then backs the wallet up: before the key is
+    /// offered to the chain, so it is never lost.
+    func storeKeyringKey(alias: String, scheme: AddressScheme, passphrase: String?) async throws -> Wallet {
+        if let passphrase, passphrase.count < Self.minimumPassphraseLength { throw WalletError.passphraseTooShort }
+        let store = walletStore
+        let revision = walletDirectoryRevision
+        // SLH-DSA keys are made in the bridge, as a rescue key is.
+        let material = scheme == .tz6 ? try await keyGenerator.generateRescueKey() : try await keyGenerator.generate(scheme: scheme)
+        var secretKey = material.secretKey
+        var kind = KeyKind.unencrypted
+        if let passphrase {
+            secretKey = try await keyGenerator.encrypt(secretKey: material.secretKey, passphrase: passphrase)
+            kind = .encrypted
+        }
+        guard walletDirectoryRevision == revision else { throw WalletError.directoryChanged }
+        guard !allWalletAliases.contains(alias) else { throw WalletError.aliasExists(alias) }
+        let wallet = Wallet(alias: alias, address: Address(material.address), scheme: scheme, publicKey: material.publicKey, keyKind: kind)
+        try store.add(wallet, secretKey: secretKey)
+        storedWallets = (try? store.load()) ?? storedWallets + [wallet]
+        await backUp()
+        return storedWallets.first { $0.alias == alias } ?? wallet
+    }
+
+    /// The public key of the keyring key chosen to sign `wallet`'s operations, if any.
+    func preferredSigningKeyID(for wallet: Wallet) -> String? {
+        state.preferredSigningKeys?[signingChoiceKey(for: wallet)]
+    }
+
+    /// Remembers (or, with `nil`, forgets) the key chosen to sign `wallet`'s operations.
+    func setPreferredSigningKeyID(_ publicKey: String?, for wallet: Wallet) {
+        var all = state.preferredSigningKeys ?? [:]
+        all[signingChoiceKey(for: wallet)] = publicKey
+        state.preferredSigningKeys = all.isEmpty ? nil : all
+        persistState()
+        signingChoiceRevision += 1
+    }
+
+    private func signingChoiceKey(for wallet: Wallet) -> String { "\(network.name)|\(wallet.address.value)" }
+
+    /// The tza accounts Signet made (`AppState.tzaAccounts`), by address.
+    var tzaAccountRecords: [String: TzaAccount] { state.tzaAccounts ?? [:] }
+
+    func rememberTzaAccount(_ record: TzaAccount) {
+        var records = state.tzaAccounts ?? [:]
+        records[record.address.value] = record
+        state.tzaAccounts = records
+        persistState()
+    }
+
+    /// Marks a tza address as watch-only (an address book entry), or as the user's own.
+    func setTzaWatched(_ address: Address, _ watched: Bool) {
+        var all = Set(state.watchedTza ?? [])
+        if watched { all.insert(address.value) } else { all.remove(address.value) }
+        state.watchedTza = all.isEmpty ? nil : all.sorted()
+        persistState()
+    }
+
+    /// Every alias in the wallet, accounts hidden on this network included.
+    var allWalletAliases: Set<String> { Set((storedWallets + sessionWallets).map(\.alias)) }
+
+    /// Writes a new tza account to `contracts` (as octez-client does), after its record, unless
+    /// the wallet directory changed since `revision`, then backs up.
+    func storeTzaAccount(_ record: TzaAccount, directoryRevision revision: UUID) async throws {
+        guard walletDirectoryRevision == revision else { throw WalletError.directoryChanged }
+        rememberTzaAccount(record)
+        let store = walletStore
+        try store.addContract(MultisigContract(alias: record.alias, address: record.address))
+        if let loaded = try? store.load() { storedWallets = loaded }
+        await backUp()
+    }
+
+    /// Identifies the wallet directory in use: a switch, even back, changes it.
+    var currentDirectoryRevision: UUID { walletDirectoryRevision }
+
+    func cachedKeyringProof(chainID: String, account: Address, publicKey: String) -> String? {
+        state.keyringProofs?["\(chainID)|\(account.value)|\(publicKey)"]
+    }
+
+    /// "<chain id>|<account>|<public key>" of every proof Signet keeps.
+    var keyringProofKeys: [String] { Array((state.keyringProofs ?? [:]).keys) }
+
+    func rememberKeyringProof(_ proof: String, chainID: String, account: Address, publicKey: String) {
+        var all = state.keyringProofs ?? [:]
+        all["\(chainID)|\(account.value)|\(publicKey)"] = proof
+        state.keyringProofs = all
+        persistState()
+    }
+
+    /// The name `key` had in `wallet`'s keyring before a change Signet made renamed it.
+    func formerKeyName(of key: KeyringKey, for wallet: Wallet) -> String? {
+        guard let former = state.formerKeyNames?[signingChoiceKey(for: wallet)]?[key.publicKey], former != key.name else { return nil }
+        return former
+    }
+
+    /// Notes the names `new` changed from `old` (each renamed key's name just before) and
+    /// forgets the keys no longer in the keyring.
+    func rememberRenames(from old: [KeyringKey], to new: [KeyringKey], for wallet: Wallet) {
+        let id = signingChoiceKey(for: wallet)
+        var notes = state.formerKeyNames?[id] ?? [:]
+        for key in new {
+            guard let before = old.first(where: { $0.publicKey == key.publicKey }), before.name != key.name else { continue }
+            notes[key.publicKey] = before.name
+        }
+        notes = notes.filter { publicKey, former in new.contains { $0.publicKey == publicKey && $0.name != former } }
+        var all = state.formerKeyNames ?? [:]
+        all[id] = notes.isEmpty ? nil : notes
+        state.formerKeyNames = all.isEmpty ? nil : all
+        persistState()
+    }
+
+    func storeRescueKey(for account: Wallet, passphrase: String?) async throws -> Wallet {
+        if let passphrase, passphrase.count < Self.minimumPassphraseLength { throw WalletError.passphraseTooShort }
+        let store = walletStore
+        let revision = walletDirectoryRevision
+        let material = try await keyGenerator.generateRescueKey()
+        var secretKey = material.secretKey
+        var kind = KeyKind.unencrypted
+        if let passphrase {
+            secretKey = try await keyGenerator.encrypt(secretKey: material.secretKey, passphrase: passphrase)
+            kind = .encrypted
+        }
+        guard walletDirectoryRevision == revision else { throw WalletError.directoryChanged }
+        let alias = StatefulAccount.rescueAlias(for: account.alias, taken: allWalletAliases)
+        let wallet = Wallet(alias: alias, address: Address(material.address), scheme: .tz6, publicKey: material.publicKey, keyKind: kind)
+        try store.add(wallet, secretKey: secretKey)
+        storedWallets = (try? store.load()) ?? storedWallets + [wallet]
+        await backUp()
+        return wallet
+    }
+
     /// Removes the selected account from the key store (secret key included). Encrypted keys must
     /// be unlocked with `passphrase` first, so a key cannot be thrown away by someone who does not
     /// know its password. Earlier backups keep their copies.
     func forgetSelectedWallet(passphrase: String?) async throws {
-        guard let wallet = selectedWallet else { throw WalletError.emptyAlias }
+        guard let selected = selectedWallet else { throw WalletError.emptyAlias }
+        // The entry as the store has it (a watched tza address is shown watch-only).
+        let wallet = storedWallets.first { $0.id == selected.id && $0.address == selected.address } ?? selected
         if wallet.isSessionOnly {
             try await forgetSessionWallet(wallet, passphrase: passphrase)
             return
@@ -1149,6 +1340,7 @@ final class WalletViewModel {
         guard walletDirectoryRevision == revision else { throw WalletError.directoryChanged }
         try store.remove(wallet, matching: snapshot)
         passphraseCache.forget(wallet.address)
+        if wallet.address.isTza { setTzaWatched(wallet.address, false) }
         wallets = (try? store.load()) ?? wallets.filter { $0.id != wallet.id }
         selectAfterRemoval()
         await backUp()
@@ -1191,6 +1383,12 @@ final class WalletViewModel {
     /// surfaces as `ChainError.wrongPassphrase`.
     func exportSecretKey(passphrase: String?) async throws -> ExportedKey {
         guard let wallet = selectedWallet else { throw WalletError.emptyAlias }
+        return try await exportSecretKey(of: wallet, passphrase: passphrase)
+    }
+
+    /// `wallet`'s secret key, as `exportSecretKey(passphrase:)` gives the selected account's
+    /// (Keys… exports a stateful account's rescue key with it).
+    func exportSecretKey(of wallet: Wallet, passphrase: String?) async throws -> ExportedKey {
         guard let stored = try softwareSecret(for: wallet) else { throw SendViewModel.SendError.noSecretKey }
         switch wallet.keyKind {
         case .unencrypted:
@@ -1312,8 +1510,16 @@ final class WalletViewModel {
         guard !wallets.contains(where: { $0.alias == name }) else { throw WalletError.aliasExists(name) }
         if let existing = wallets.first(where: { $0.address == address }) { throw WalletError.addressExists(existing.alias) }
 
-        let wallet = Wallet(alias: name, address: address, keyKind: .none)
+        // A tza address is the user's own stateful account when Signet made it here or holds a
+        // key of its keyring; otherwise it is watched (`watchedTza`).
+        let revision = walletDirectoryRevision
+        let own = address.isTza ? await ownsTzaAccount(address) : false
+        guard walletDirectoryRevision == revision else { throw WalletError.directoryChanged }
+        guard !wallets.contains(where: { $0.alias == name }) else { throw WalletError.aliasExists(name) }
+        if let existing = wallets.first(where: { $0.address == address }) { throw WalletError.addressExists(existing.alias) }
+        let wallet = Wallet(alias: name, address: address, keyKind: own ? .keyring : .none)
         try walletStore.addWatchOnly(wallet)
+        if address.isTza { setTzaWatched(address, !own); keyringsContext = nil }
         wallets = (try? walletStore.load()) ?? wallets + [wallet]
         select(wallet)
         await backUp()
@@ -1439,7 +1645,7 @@ final class WalletViewModel {
         guard let wallet = selectedWallet, let context = bridgeContext else { throw WalletError.emptyAlias }
         guard amount > 0, Mutez.isValid(Mutez.fromTez(amount)) else { throw SendViewModel.SendError.invalidAmount }
         let chain = self.chain
-        let estimate = try await chain.estimateEtherlinkDeposit(from: wallet, amount: amount)
+        let estimate = try await chain.estimateEtherlinkDeposit(from: estimating(wallet), amount: amount)
         // The account, network, node or directory may have changed while the node was asked.
         guard bridgeContext == context else { throw WalletError.contextChanged }
         return BridgeEstimate(estimate: estimate, context: context, amount: amount)
@@ -1493,7 +1699,7 @@ final class WalletViewModel {
         guard approved.context == bridgeContext else { throw WalletError.contextChanged }
         guard canBridge, let chain = layer2Chain else { throw ChainError.noEtherlinkBridge }
         guard amount > 0, Mutez.isValid(Mutez.fromTez(amount)), amount == approved.amount else { throw WalletError.contextChanged }
-        guard let signer = try signingKey(for: wallet, passphrase: passphrase) else { throw SendViewModel.SendError.noSecretKey }
+        guard let signer = try signingKey(for: wallet, passphrase: passphrase, layer: 2) else { throw SendViewModel.SendError.noSecretKey }
         let sent = try await chain.sendEtherlinkWithdrawal(from: wallet, signer: signer, amount: amount, limits: limits)
         let level: Int
         do {
@@ -1544,7 +1750,7 @@ final class WalletViewModel {
         // Never link on a kernel older than Etherlink 8.0: it would make the old alias, which
         // stops being the account's at the upgrade.
         if try await chain.etherlinkAliasStatus(for: wallet.address) == .awaitingUpgrade { throw ChainError.etherlinkAliasNotUpgraded }
-        guard let signer = try signingKey(for: wallet, passphrase: passphrase) else { throw SendViewModel.SendError.noSecretKey }
+        guard let signer = try signingKey(for: wallet, passphrase: passphrase, layer: 2) else { throw SendViewModel.SendError.noSecretKey }
         let sent = try await chain.sendEtherlinkLink(from: wallet, signer: signer, limits: limits)
         let level: Int
         do {
@@ -1558,7 +1764,7 @@ final class WalletViewModel {
 
     func estimateStaking(_ operation: StakingOperation) async throws -> TransferEstimate {
         guard let wallet = selectedWallet else { throw WalletError.emptyAlias }
-        return try await chain.estimateStaking(operation, from: wallet)
+        return try await chain.estimateStaking(operation, from: estimating(wallet))
     }
 
     /// The buy widget for the selected account at `provider`. With a key we can sign for, the
@@ -1568,7 +1774,7 @@ final class WalletViewModel {
         guard let wallet = selectedWallet else { throw WalletError.emptyAlias }
         let code = MtPelerin.randomCode()
         var proof: SignedPayload?
-        if let payload = provider.ownershipPayload(code: code), let signer = try signingKey(for: wallet, passphrase: passphrase) {
+        if let payload = provider.ownershipPayload(code: code), let signer = try plainSigningKey(for: wallet, passphrase: passphrase) {
             proof = try await chain.signPayload(signer: signer, payloadHex: payload)
         }
         return provider.buyURL(address: wallet.address, fiat: fiat, code: code, proof: proof, embedded: embedded, dark: dark)
@@ -1607,7 +1813,7 @@ final class WalletViewModel {
         guard let contract = etherlinkGovernanceContract(for: process) else { throw ChainError.noEtherlinkNode }
         if let hash = operation.kernelHash, !EtherlinkGovernance.isKernelHash(hash) { throw WalletError.invalidKernelHash }
         let chain = self.chain
-        let estimate = try await chain.estimateEtherlinkGovernance(operation, contract: contract, from: wallet)
+        let estimate = try await chain.estimateEtherlinkGovernance(operation, contract: contract, from: estimating(wallet))
         guard bridgeContext == context else { throw WalletError.contextChanged }
         return EtherlinkGovernanceEstimate(estimate: estimate, contract: contract, operation: operation, context: context)
     }
@@ -1650,7 +1856,7 @@ final class WalletViewModel {
 
     /// Proof of possession for one of our tz4 wallets (needed to make it a consensus or companion key).
     func proofOfPossession(for wallet: Wallet, passphrase: String?) async throws -> String {
-        guard let signer = try signingKey(for: wallet, passphrase: passphrase) else { throw SendViewModel.SendError.noSecretKey }
+        guard let signer = try plainSigningKey(for: wallet, passphrase: passphrase) else { throw SendViewModel.SendError.noSecretKey }
         return try await chain.proofOfPossession(signer: signer)
     }
 
@@ -1670,10 +1876,17 @@ final class WalletViewModel {
     /// consensus or companion key.
     func consensusKeyProof(by keyWallet: Wallet, passphrase: String?) async throws -> String {
         guard let baker = selectedWallet else { throw SendViewModel.SendError.noSecretKey }
-        guard Self.canProveConsensusKey(keyWallet), let signer = try signingKey(for: keyWallet, passphrase: passphrase) else {
+        return try await consensusKeyProof(by: keyWallet, forBaker: baker.address, passphrase: passphrase)
+    }
+
+    /// Vienna's proof, by `keyWallet`'s key, that `baker` may set it as its consensus or
+    /// companion key on the chain in use, as `octez-client create consensus key proof for <key>
+    /// and delegate <baker>` makes it (Create consensus key proof…).
+    func consensusKeyProof(by keyWallet: Wallet, forBaker baker: Address, passphrase: String?) async throws -> String {
+        guard Self.canProveConsensusKey(keyWallet), let signer = try plainSigningKey(for: keyWallet, passphrase: passphrase) else {
             throw SendViewModel.SendError.noSecretKey
         }
-        return try await chain.consensusKeyProof(signer: signer, delegate: baker.address)
+        return try await chain.consensusKeyProof(signer: signer, delegate: baker)
     }
 
     /// Checks a pasted proof for `publicKey` against the selected account (the baker) and this
@@ -1728,7 +1941,20 @@ final class WalletViewModel {
         wallet.isSessionOnly ? try sessionKeys.secretKey(for: wallet) : try walletStore.secretKey(for: wallet)
     }
 
-    func signingKey(for wallet: Wallet, passphrase: String?) throws -> SigningKey? {
+    /// What signs for `wallet` on `layer`. On layer 1, a stateful account another key of whose
+    /// keyring signs (the header's "Signs with", or any key once `default` is no longer its own)
+    /// signs as the account by name with the key Signet holds (`SigningKey.stateful`); otherwise,
+    /// and always on layer 2 where the account is not stateful, its own key signs.
+    func signingKey(for wallet: Wallet, passphrase: String?, layer: Int = 1) throws -> SigningKey? {
+        guard layer == 1, let holder = try keyringSigner(for: wallet) else { return try plainSigningKey(for: wallet, passphrase: passphrase) }
+        guard [.unencrypted, .encrypted].contains(holder.wallet.keyKind), let inner = try plainSigningKey(for: holder.wallet, passphrase: passphrase) else {
+            throw KeyringError.cannotSign
+        }
+        return .stateful(inner, account: wallet.address, keyName: holder.keyName)
+    }
+
+    /// What signs with `wallet`'s own key, whatever account it signs for.
+    func plainSigningKey(for wallet: Wallet, passphrase: String?) throws -> SigningKey? {
         switch wallet.keyKind {
         case .unencrypted:
             guard let secretKey = try softwareSecret(for: wallet) else { return nil }
@@ -1754,7 +1980,7 @@ final class WalletViewModel {
         case .remote:
             guard let signer = wallet.remoteSigner, signer.address == wallet.address, let publicKey = wallet.publicKey else { return nil }
             return .remote(signer, publicKey: publicKey)
-        case .unknown, .none:
+        case .keyring, .unknown, .none:
             return nil
         }
     }
@@ -1763,19 +1989,36 @@ final class WalletViewModel {
 
     /// Whether an operation from `wallet` must ask for its password: an encrypted key with no
     /// password remembered for it.
-    func needsPassphrase(for wallet: Wallet?) -> Bool {
-        guard let wallet, wallet.keyKind == .encrypted else { return false }
-        return rememberedPassphraseExpiry(for: wallet) == nil
+    /// For a stateful account signed for by another key of its keyring (layer 1), that key's
+    /// password.
+    func needsPassphrase(for wallet: Wallet?, layer: Int = 1) -> Bool {
+        guard let wallet = wallet.map({ layer == 1 ? walletThatSigns($0) : $0 }), wallet.keyKind == .encrypted else { return false }
+        return ownRememberedPassphraseExpiry(for: wallet) == nil
     }
 
-    /// When the password remembered for `wallet` expires, or `nil` when none is.
+    /// Whether `wallet`'s own key needs its password typed: for messages and proofs it signs
+    /// itself, and on layer 2 where the account is not stateful.
+    func needsOwnPassphrase(for wallet: Wallet?) -> Bool {
+        guard let wallet, wallet.keyKind == .encrypted else { return false }
+        return ownRememberedPassphraseExpiry(for: wallet) == nil
+    }
+
+    func forgetOwnRememberedPassphrase(for wallet: Wallet) { passphraseCache.forget(wallet.address) }
+
+    /// When the password remembered for the key that signs `wallet`'s layer 1 operations expires,
+    /// or `nil` when none is.
     func rememberedPassphraseExpiry(for wallet: Wallet) -> Date? {
+        ownRememberedPassphraseExpiry(for: walletThatSigns(wallet))
+    }
+
+    /// When the password remembered for exactly `wallet`'s own key expires.
+    func ownRememberedPassphraseExpiry(for wallet: Wallet) -> Date? {
         _ = passphraseCacheRevision
         guard wallet.keyKind == .encrypted else { return nil }
         return passphraseCache.expiry(for: wallet.address)
     }
 
-    func forgetRememberedPassphrase(for wallet: Wallet) { passphraseCache.forget(wallet.address) }
+    func forgetRememberedPassphrase(for wallet: Wallet) { passphraseCache.forget(walletThatSigns(wallet).address) }
 
     /// Wipes every remembered password: the setting changed, the Mac slept or locked, or the
     /// user asked.
@@ -2037,7 +2280,7 @@ extension WalletViewModel {
     func estimateCreateMultisig(threshold: Int, keys: [String], amount: Decimal = 0) async throws -> MultisigEstimate {
         guard let wallet = selectedWallet else { throw WalletError.emptyAlias }
         try Self.checkMultisig(threshold: threshold, keys: keys, amount: amount)
-        return try await multisig.estimateOriginate(rpcURL: network.rpcURL, from: wallet, threshold: threshold, keys: keys, amount: amount)
+        return try await multisig.estimateOriginate(rpcURL: network.rpcURL, from: estimating(wallet), threshold: threshold, keys: keys, amount: amount)
     }
 
     private static func checkMultisig(threshold: Int, keys: [String], amount: Decimal) throws {
@@ -2142,7 +2385,7 @@ extension WalletViewModel {
         guard live.bytes == proposal.bytes else { throw MultisigError.tampered }
 
         guard walletDirectoryRevision == revision, operationGeneration == generation else { throw WalletError.directoryChanged }
-        guard let signer = try signingKey(for: wallet, passphrase: passphrase) else { throw MultisigError.cannotSign(wallet.alias) }
+        guard let signer = try plainSigningKey(for: wallet, passphrase: passphrase) else { throw MultisigError.cannotSign(wallet.alias) }
         let signed = try await service.sign(signer: signer, proposal: proposal)
         guard signed.bytes == proposal.bytes else { throw MultisigError.tampered }
         guard walletDirectoryRevision == revision, operationGeneration == generation, network.rpcURL == rpcURL else { throw WalletError.directoryChanged }
@@ -2176,7 +2419,7 @@ extension WalletViewModel {
     }
 
     func estimateSubmitMultisig(_ proposal: MultisigProposal, from wallet: Wallet) async throws -> MultisigEstimate {
-        try await multisig.estimateSubmit(rpcURL: network.rpcURL, from: wallet, proposal: proposal, signatures: proposal.signatures.map(\.signature))
+        try await multisig.estimateSubmit(rpcURL: network.rpcURL, from: estimating(wallet), proposal: proposal, signatures: proposal.signatures.map(\.signature))
     }
 
     /// Submits the proposal with its signatures from `wallet` (which pays the fee), waits one block

@@ -55,10 +55,18 @@ struct SendSheet: View {
             spendable: context.spendable,
             implicitAccountsOnly: context.implicitAccountsOnly,
             acceptsEVMAddresses: context.acceptsEVMAddresses,
-            signerProvider: { [model] wallet, passphrase in try model.signingKey(for: wallet, passphrase: passphrase) },
+            signerProvider: { [model, layer = context.network.layerNumber] wallet, passphrase in try model.signingKey(for: wallet, passphrase: passphrase, layer: layer) },
             proofProvider: { [model] wallet, passphrase in try await model.proofOfPossession(for: wallet, passphrase: passphrase) }
         )
-        send.rememberedPassphraseExpiry = { [model] in model.rememberedPassphraseExpiry(for: $0) }
+        if context.network.layerNumber == 1 {
+            // A stateful account may sign by name with another key of its keyring (layer 1 only).
+            send.rememberedPassphraseExpiry = { [model] in model.rememberedPassphraseExpiry(for: $0) }
+            send.signingWallet = { [model] in model.walletThatSigns($0) }
+            send.estimatingWallet = { [model] in model.estimating($0) }
+            send.signingKeyName = { [model] in ((try? model.keyringSigner(for: $0)) ?? nil)?.keyName }
+        } else {
+            send.rememberedPassphraseExpiry = { [model] in model.ownRememberedPassphraseExpiry(for: $0) }
+        }
         return send
     }
 
@@ -316,6 +324,9 @@ struct ConfirmTransferView: View {
                             }
                         }
                     }
+                    if let keyName = send.signingKeyName(send.sender) {
+                        LabeledContent("Signed by", value: "the key “\(keyName)” of its keyring")
+                    }
                     LabeledContent("Total", value: AssetBalance.format(estimate.total, symbol: "tz"))
                         .fontWeight(.semibold)
                 }
@@ -327,11 +338,11 @@ struct ConfirmTransferView: View {
         if send.needsPassphrase {
             HStack(spacing: 8) {
                 Image(systemName: "lock.fill").foregroundStyle(.secondary)
-                SecureField("Password for “\(send.sender.alias)”", text: $send.passphrase)
+                SecureField("Password for “\(send.signingWallet(send.sender).alias)”", text: $send.passphrase)
                     .textFieldStyle(.roundedBorder)
                     .onSubmit { if !send.passphrase.isEmpty { Task { await send.send() } } }
             }
-        } else if send.sender.keyKind == .encrypted, let until = send.rememberedPassphraseExpiry(send.sender) {
+        } else if send.signingWallet(send.sender).keyKind == .encrypted, let until = send.rememberedPassphraseExpiry(send.sender) {
             Label("Password remembered until \(until.formatted(date: .omitted, time: .shortened))", systemImage: "key.fill")
                 .font(.callout).foregroundStyle(.secondary)
         }

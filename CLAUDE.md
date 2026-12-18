@@ -365,7 +365,123 @@ automatic download is off by default. The updater is not started under the test 
   forges `ff ‖ length ‖ signature`), since octez.js 25.1 forges BLS proofs only; the node's
   refusals read as `ChainError.consensusKeyProofMissing` / `consensusKeyProofIncorrect`.
   `test/consensus-key.cjs` holds Viennanet's own forging and an applied proof;
-  `ViennanetConsensusKeyTests` is the live round trip. "Create proof
+  `ViennanetConsensusKeyTests` is the live round trip.
+  **Stateful accounts (Vienna, December 2026).** "Upgrade to stateful account…" (both menus,
+  after Create proof of possession, shown by `canUpgradeSelectedAccount`: a tz1–tz4 account
+  whose key signs messages, on a node whose protocol has the upgrader and not upgraded yet)
+  opens `UpgradeAccountSheet`. The account sends 0 tez to the native upgrader
+  `KT1UpgradeToStatefuLAccountNow2YZN5k` (`%upgrade`, `Pair rescue_key (Pair proof
+  acknowledgment)`; `StatefulAccount`, `Signet/Models/StatefulAccount.swift`) and from then on
+  has a keyring, `default` (its own key) and `rescue_key`, whose 32-byte hash the node reports
+  (`authenticator_hash`; `accountUpgradeState`, the header's "Stateful" tag). The rescue key is
+  an SLH-DSA-SHA2-128s key (`SLsk`/`SLesk`/`SLpk`, a tz6 key hash, `KeyGenerator.
+  generateRescueKey`, made in the bridge), stored as octez-client stores one (`gen keys --sig
+  slhdsa`): an ordinary alias `<account> (Rescue)` in the key files, encrypted with its own
+  password when one is given (on by default on mainnet), written by `storeRescueKey` before it
+  signs anything; the dropdown lists such keys under "Rescue keys" with a "Rescue key" tag
+  (`Wallet.isRescueKey`). `WalletViewModel+Upgrade.swift`: `prepareAccountUpgrade` reuses an
+  earlier attempt's `<alias> (Rescue)` (or the first builds' `<alias>-rescue`) (SLH-DSA is stateless, so that is safe), has the bridge's
+  `signAccountUpgrade` (`src/upgrade.js`, a signing call) make the rescue key's proof of
+  possession ("Tezos proof of possession" ‖ chain ‖ account ‖ key) and the account's signature
+  of the PACK of the upgrader's statement, both checked, then estimates through the
+  approved-limits path; `upgradeAccount` sends it bound to its context (S31). Vienna still
+  accepts the default key's plain signature from an upgraded account, so every other path
+  signs as before (checked live). `test/upgrade.cjs` rebuilds an upgrade Viennanet applied
+  (`test/vienna-upgrade.json`), `UpgradeAccountTests` the model on the mock chain, and
+  `ViennanetUpgradeTests` is the live round trip.
+  **Keyrings and named-key signing.** "Keys…" (both menus, after Upgrade, shown by
+  `canManageSelectedKeyring`; `KeyringSheet`) lists the keyring as last read (`knownKeyrings`,
+  filled by `checkKeyrings` on every refresh, per network and address) with who holds each key,
+  and adds or removes keys (`WalletViewModel+Keyring.swift`). A new key (`Keyring.addableSchemes`:
+  ML-DSA-44 first, then SLH-DSA, whose 7,856-byte signatures make what it signs dearer, then
+  tz1–tz4) is stored first as
+  `<account> (<name>)` (`Keyring.alias`), proves possession for the account (the bridge's
+  `keyringProof`, "Tezos proof of possession" ‖ chain ‖ account ‖ key, a signing call) and is
+  added by `%add_key`; `%remove_key` never takes `default` or `rescue_key` (the native contract
+  would). Every change is a `For_auth` call to the account signed by name (`NamedCall`,
+  `estimateNamedCall` / `sendNamedCall`, the bridge's `src/keyring.js`), by `default` when held
+  in software, else another software key (`keyringChangeSigner`). The header's "Signs with" menu
+  (shown when more than one key can sign) picks which key signs the account's **layer 1**
+  operations (`chooseSigningKey`, `AppState.preferredSigningKeys`, per network and address).
+  `signingKey(for:passphrase:layer:)` then returns `.stateful(inner, account:, keyName:)`, which
+  the bridge turns into octez.js's `StatefulAccountSigner` and `signForged` signs by name;
+  `plainSigningKey` is the account's own key and is what messages, proofs, the upgrade and
+  layer 2 use (Etherlink knows nothing of keyrings). Layer 1 estimates go through
+  `estimating(wallet)`, which presents the signing key's public key, because the approved
+  limits are exact and a named ML-DSA signature costs more than an Ed25519 one. Sheets ask for
+  the signing key's password (`walletThatSigns`; `PasswordField` names exactly the key it is
+  given; `needsOwnPassphrase` for messages and layer 2). Keys held for a keyring are listed in
+  the account menu under "Keyring keys" (`keyringKeyHolders`) and tagged "Keyring key". dApps
+  and the raw path (consensus-key updates) refuse a stateful signer for now. **Make Default…**
+  (per key in the sheet) replaces the keyring with `%set_keys` (`prepareSetDefault`,
+  `Keyring.withDefault`): the chosen key becomes `default`, the old default stays under a name
+  ("previous" suggested) or goes, the rest (the rescue key always) stay. Vienna requires
+  `default` and `rescue_key` after every change and refuses duplicate names
+  (`missing_default_key`), so it cannot be done with `%remove_key`/`%add_key` even in one
+  group; and `%set_keys` checks a fresh proof for every key. Proofs are not secret and bound
+  to chain, account and key, so Signet keeps every one it makes (`AppState.keyringProofs`,
+  "<chain id>|<account>|<key>"; the rescue key's comes from the upgrade) and opens a key only
+  when it has none (`KeyringAttemptError.passwordsNeeded`; a key it does not hold is
+  `KeyringError.cannotProve`). Once `default` is not the address's key, its plain signature is
+  refused (`authenticator_hash_mismatch`) and every layer 1 operation signs by name. Renamed keys
+  show their earlier name ("was “laptop”", `AppState.formerKeyNames`, `rememberRenames`). An
+  SLH-DSA wallet entry is the rescue key unless a keyring Signet read lists it as a signing key
+  (`Wallet.isSLHDSAKey`, `WalletViewModel.isRescueKey`). Live on Viennanet (bridge, scratch
+  account): `%set_keys` making a fresh key default and keeping the old as "previous"
+  (`oogVPq6o…`), a send by the new default (`ooBLP3Fe…`), and back (`onmpCENDN…`).
+  `KeyringTests` (mock); `test/keyring.cjs` rebuilds Viennanet's `add_key` and checks the
+  proofs.
+  **tza accounts (Vienna).** An account that is a keyring from the start, with no key of its
+  own: its address (`tza…`, `Address.isTza`, accepted by `isValidAccount`; no `AddressScheme`)
+  is the hash of the native keyring's code hash, the keyring (names and keys, no proofs) and a
+  salt of up to 32 bytes, so it is known before it exists. It lives in `contracts`, as
+  octez-client's `init tza account` keeps it, and loads as `KeyKind.keyring` (signs, but no
+  messages): every operation goes through `keyringSigner` by name. Create account offers a
+  "Kind" (Account / Stateful account (tza, post-quantum)) when the node has stateful accounts
+  (`networkHasStatefulAccounts`, `statefulNetworks`); `createTzaAccount` (`WalletViewModel+Tza.
+  swift`, `makeTzaAccount`) stores `<alias> (default)` (ML-DSA-44) and `<alias> (Rescue)`
+  (SLH-DSA), one password for both, draws a salt, has the bridge compute the address
+  (`tzaAddress`), keeps the record (`AppState.tzaAccounts`: alias, network, chain id, salt,
+  keys) and writes `contracts`, all before any tez move, and selects it. Unfunded, the
+  dashboard says "Not funded yet" with Receive and Copy address (the account pays for its own
+  creation); funded but not created (`selectedTzaNeedsSetup`: a record whose keyring has not
+  been read), `TzaSetupNotice` offers "Set up account…" (`TzaSetupSheet`): `prepareInitTza`
+  has each key prove possession for the tza address (kept in `keyringProofs`; an encrypted key
+  without its password is `passwordsNeeded`, and the sheet asks for the one password) and
+  estimates the `init_account`; `createTza` sends it signed by `default` (the bridge's
+  `src/tza.js`, `estimateInitTza` / `sendInitTza`, a signing call, approved limits) and reads
+  the keyring. Baking is not offered for a tza account (bakers are key hashes). Balances come
+  from the node directly (`staked_balance` answers `null`). "Only show stateful accounts on
+  their own network" (`TzaVisibility`, UserDefaults `tzaOnOwnNetworkOnly`, on by default,
+  Experimental Features) leaves a recorded tza account out of `wallets` on other networks, and
+  the keys of stateful accounts too (`keyringMemberships`: tza records and keyrings read by
+  network name, kept proofs by chain id; an account's own key is not a member of it) unless the
+  node in use says the key is in use there (`checkMemberKeys`, on every refresh: a balance or a
+  revealed key, cached in `memberKeyUse` per network and node; unasked or unanswered stays
+  listed). Upgraded tz1–tz4 accounts are always listed. On any network the account menu
+  leaves out keys of the wallet's stateful accounts (`foldedKeyIDs`) unless they are in use
+  there as accounts of their own or their account is gone; they stay wallet entries (they
+  sign), and Keys… has Export… for every key Signet holds (`softwareHolder`). Add address takes a tza address
+  (`contracts`, as octez-client keeps it): the user's own account (`.keyring`) when Signet has
+  its record or holds a key of the keyring the node reports (`ownsTzaAccount`), else watched
+  (`AppState.watchedTza`, shown as `.none`); the sheet lists forgotten tza accounts (records
+  outlive Forget, `forgottenTzaRecords`) with Restore. "Print Account Sheet…" (both menus after
+  Keys…, `canPrintTzaAccountSheet`; `TzaAccountSheetPage`) prints the address with a QR code,
+  network, set-up status, salt and keyring with holders, no secret. In Keys… the rescue key's
+  row has Export… (`ExportKeySheet(model:wallet:)`, `exportSecretKey(of:)`) and Replace…
+  (`prepareReplaceRescueKey`: a new `<alias> (Rescue n)` stored first, or an unsent attempt's
+  reused, then `%set_keys` through `prepareSetKeys`, which Make Default shares). Shielding is
+  not offered for a tza account.
+  octez.js patch 0004 makes `init_account` Vienna's (`initial_keyring` with proofs, no
+  `bls_proofs` or `set_rescue_key`, signed by name with the committed keyring's hash). Live on
+  Viennanet: `tzaN71Ws…` (Ed25519 default, `opRLo54x…`, now in octez.js's fixtures and
+  `test/tza.cjs`) and, through the bridge, `tzaM2pSj…` (ML-DSA-44 default, `oohzW9nz…`; fee
+  0.0148 tez, storage 0.354 tez) then a send by its ML-DSA key (`ooqi8VtJ…`).
+  `TzaAccountTests` (mock). "Create consensus key proof…" (both menus after Create proof of
+  possession, `canProveConsensusKey`: a tz1–tz4 account whose key Signet holds in software;
+  `ConsensusKeyProofSheet`) asks for the baker's address and shows the Vienna proof
+  (`consensusKeyProof(by:forBaker:)`) with Copy, as `octez-client create consensus key proof
+  for <key> and delegate <baker>`; on a network before Vienna it says so. "Create proof
   of possession…" (both menus, after Export secret key, shown by `canProveSelectedKey`: a tz4
   account with a clear or encrypted key; Taquito's Ledger signer cannot make one) opens
   `ProofOfPossessionSheet`, which asks the password for an encrypted key, calls
@@ -869,6 +985,8 @@ automatic download is off by default. The updater is not started under the test 
 
 ## Requirements and open decisions
 
+- tz6 is two things: on Quantumnet an XMSS key (`xmpk`), on Vienna the key hash of an
+  SLH-DSA key (`SLpk`), which Signet keeps only as a rescue key. The key prefix tells them apart.
 - Address schemes tz1 through tz5 are supported. tz5 (ML-DSA-44, public keys `mdpk`, secret
   `mdsk` = 2560-byte secret key ‖ 1312-byte public key, signatures `mdsig`) came with Taquito
   25.1.0-beta0 (October 2026): keys are generated in the bridge with `@noble/post-quantum`
@@ -1271,7 +1389,14 @@ automatic download is off by default. The updater is not started under the test 
 
 ## Taquito bridge
 
-**The library is octez.js, not Taquito (November 2026).** `@tezos-x/octez.js` 25.1.0-rc.2 (a release candidate, pinned exactly; move to 25.1.0 when it ships) is
+**The library is octez.js, not Taquito (November 2026).** Since December 2026 the bridge
+builds against a vendored octez.js 26.0.0 (`TaquitoBridge/vendor/octez.js`: tarballs made with
+`npm pack`, `file:` dependencies and `overrides` in `package.json`): Arthur Breitman's public
+`murbard@stateful-accounts` branch of trilitech/octez.js with our patches in
+`vendor/octez.js/patches` (the constants fix, and Vienna's formats: SLH-DSA keys and
+signatures, the rescue key and upgrade, the 32-byte authenticator hash). Its README says how to
+rebuild the tarballs; go back to a published release once octez.js ships Vienna's stateful
+accounts. octez.js is
 Trilitech's fork of Taquito with the same API under other package names (`@taquito/taquito` →
 `@tezos-x/octez.js`, `@taquito/<x>` → `@tezos-x/octez.js-<x>`); where this file says Taquito,
 read octez.js. The Swift names (`TaquitoBridge`, `TaquitoChainService`, `taquito-bridge.js`)

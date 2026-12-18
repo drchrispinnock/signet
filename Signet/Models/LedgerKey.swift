@@ -133,11 +133,27 @@ enum SigningKey: Sendable, Equatable {
     /// A key on a remote signer (octez-signer); the locator names the signer and the key, the
     /// public key is the account's, which every signature the signer returns is checked against.
     case remote(RemoteSignerLocator, publicKey: String)
+    /// A key of a stateful account's keyring signing as the account (protocol Vienna): the key's
+    /// own signing key (whose address is the key's), the account it signs for and the key's name.
+    /// octez.js makes the named-key signature. Only a key held in the wallet (`.secret`) can be
+    /// wrapped; the bridge refuses others.
+    indirect case stateful(SigningKey, account: Address, keyName: String)
 
-    var isLedger: Bool { if case .ledger = self { return true } else { return false } }
+    var isLedger: Bool {
+        switch self {
+        case .ledger: true
+        case .stateful(let inner, _, _): inner.isLedger
+        default: false
+        }
+    }
 
     /// The JSON the bridge's `signerFor` understands.
     var bridgeSpec: String {
+        let data = try! JSONSerialization.data(withJSONObject: bridgeObject)
+        return String(data: data, encoding: .utf8)!
+    }
+
+    private var bridgeObject: [String: Any] {
         let object: [String: Any]
         switch self {
         case .secret(let key, let passphrase, let address):
@@ -148,8 +164,12 @@ enum SigningKey: Sendable, Equatable {
             object = ["kind": "airgap", "publicKey": publicKey, "address": address.value]
         case .remote(let signer, let publicKey):
             object = ["kind": "remote", "locator": signer.locator, "publicKey": publicKey, "address": signer.address.value]
+        case .stateful(let inner, let account, let keyName):
+            var wrapped = inner.bridgeObject
+            wrapped["account"] = account.value
+            wrapped["keyName"] = keyName
+            object = wrapped
         }
-        let data = try! JSONSerialization.data(withJSONObject: object)
-        return String(data: data, encoding: .utf8)!
+        return object
     }
 }

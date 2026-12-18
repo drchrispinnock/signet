@@ -1,0 +1,49 @@
+{
+ "source": "Viennanet, applied: ooGLP6HAzjUVnFK8V88LU4AmwY3QFkXMf7zYc7v6rxFfubatAP5 (level 22113), an %add_key signed by default",
+ "chainId": "NetXXGRzjzGYBK5",
+ "account": "tz1VCYvT5qaBNihBnRELEdnXgxceCGAGkgvq",
+ "parameters": {
+  "entrypoint": "add_key",
+  "value": {
+   "prim": "Pair",
+   "args": [
+    {
+     "string": "second"
+    },
+    {
+     "prim": "Pair",
+     "args": [
+      {
+       "string": "edpkvBLWTzLLYZr6bNxY6W56aAmDmJudWK7LD89AXkKC9LNDe9PMZc"
+      },
+      {
+       "string": "edsigu5z72jmG9jegBZyPGC4V8tySYBxJXqfCHmyna7dNbJStzRpodibWdZqFekwSpHTyGVMa7uJc1qUq6ZKzArpNbLPjQ9TjXq"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "keyringBefore": [
+  {
+   "name": "default",
+   "public_key": "edpkvZctzgLo5ivzRAwKtoEyadqCNNVVPwaCyXoHs1258jEThmwwqi"
+  },
+  {
+   "name": "rescue_key",
+   "public_key": "SLpk1SsgmzeetAuUynSX75kFsZTJyiFZscR5cbWWnm4KuiQQonmCS7"
+  }
+ ],
+ "sendNamed": {
+  "hash": "op158qrS1oopLq6GQhbmCvcJYoZydM7vwCKCVUprQc8b71Aujrg",
+  "signature": {
+   "authenticator_hash": "8e76547318d731f1e818731140fdba1e8d600d9b3e4a09954cda65791ca68de7",
+   "key_name": "second",
+   "signature": "sigipmHpiUw9JhNDurshbex8AALenrCSKeJ34tVoFxiv8DTKgUu3XWQczf3Y8LibinCD3D3jvprtfC6DvGNY2CuBGzo98dmp"
+  }
+ },
+ "sendMldsa": {
+  "hash": "ooAXHLVMRVQr1jytfscFwJdUxK5bmWXj6L3KhaRkLvn57757Ch1",
+  "keyName": "pq"
+ }
+}

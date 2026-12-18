@@ -15,6 +15,10 @@ enum KeyKind: String, Codable, Sendable {
     /// elsewhere; Signet sends what is to be signed and checks the signature it gets back.
     /// (`remote:tz1…` names a signer configured in octez-client and is `.unknown` here.)
     case remote
+    /// A tza account (protocol Vienna): no key of its own, a keyring from the start. It is in
+    /// `contracts`, as octez-client keeps it, and signs by name with a key of its keyring the
+    /// wallet holds (`WalletViewModel.keyringSigner`).
+    case keyring
     /// Some other scheme we do not understand.
     case unknown
     /// No `secret_keys` entry: watch-only.
@@ -38,15 +42,16 @@ enum KeyKind: String, Codable, Sendable {
     /// Kinds Signet can sign operations with: clear-text keys, encrypted keys once the user
     /// supplies the password, Ledger keys when the device is plugged in, AirGap Vault keys by a
     /// QR round trip with the phone, and keys on a remote signer.
-    var canSign: Bool { self == .unencrypted || self == .encrypted || self == .ledger || self == .airgap || self == .remote }
+    var canSign: Bool { self == .unencrypted || self == .encrypted || self == .ledger || self == .airgap || self == .remote || self == .keyring }
 
     /// Kinds that can also sign raw bytes without the operation watermark: a dApp's
     /// sign_payload, a multisig proposal, Mt Pelerin's address check. AirGap Vault's transaction
     /// sign request carries operations only.
-    var signsMessages: Bool { canSign && self != .airgap }
+    /// A tza account has no key of its own to sign them with.
+    var signsMessages: Bool { canSign && self != .airgap && self != .keyring }
 
     /// Base58 prefixes of octez-encrypted secret keys.
-    static let encryptedKeyPrefixes: Set<String> = ["edesk", "spesk", "p2esk", "BLesk", "mdesk"]
+    static let encryptedKeyPrefixes: Set<String> = ["edesk", "spesk", "p2esk", "BLesk", "mdesk", "SLesk"]
 
     /// The `secret_keys` locator for a base58 secret key: `encrypted:` for edesk-style keys, else `unencrypted:`.
     static func locator(forSecretKey key: String) -> String {

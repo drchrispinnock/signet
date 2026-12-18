@@ -156,7 +156,7 @@ struct CreateMultisigSheet: View {
             } else if allResolved, threshold <= keys.count, amount != nil {
                 LabeledContent("Fee") { ProgressView().controlSize(.small) }
             }
-            if let payer, payer.keyKind == .encrypted { PasswordField(model: model, wallet: payer, text: $passphrase) }
+            if let payer = payer.map(model.walletThatSigns), payer.keyKind == .encrypted { PasswordField(model: model, wallet: payer, text: $passphrase) }
             if signsOnLedger, isWorking { LedgerPromptLabel(text: "Confirm the origination on your Ledger…") }
             Text("The contract holds tez; spending needs \(threshold) of the \(signers.count) signers. octez-client recognises it as a multisig too.")
                 .font(.callout).foregroundStyle(.secondary)
