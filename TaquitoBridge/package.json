@@ -9,7 +9,7 @@
     "test:dapp-prepared": "node test/dapp-prepared.cjs",
     "test:dapp-identity": "node test/dapp-identity.cjs",
     "test:dapp-disconnect": "node test/dapp-disconnect.cjs",
-    "test": "npm run test:dapp-prepared && npm run test:dapp-identity && npm run test:dapp-disconnect && npm run test:approved-limits && npm run test:audit-boundaries && npm run test:bridge && npm run test:etherlink-governance && npm run test:tokens && npm run test:consensus-key && npm run test:signing-exports && npm run test:confirmation && npm run test:pending-recovery && npm run test:read-only-signer && npm run test:airgap && npm run test:remote-signer && npm run test:tzel && npm run test:tzel-shield && npm run test:tzel-unshield && npm run test:tzel-transfer && npm run test:walletconnect",
+    "test": "npm run test:dapp-prepared && npm run test:dapp-identity && npm run test:dapp-disconnect && npm run test:approved-limits && npm run test:audit-boundaries && npm run test:bridge && npm run test:etherlink-governance && npm run test:tokens && npm run test:consensus-key && npm run test:signing-exports && npm run test:confirmation && npm run test:pending-recovery && npm run test:read-only-signer && npm run test:airgap && npm run test:remote-signer && npm run test:tzel && npm run test:tzel-shield && npm run test:tzel-unshield && npm run test:tzel-transfer && npm run test:walletconnect && npm run test:upgrade",
     "test:bridge": "node test/bridge.cjs",
     "test:etherlink-governance": "node test/etherlink-governance.cjs",
     "test:tokens": "node test/tokens.cjs",
@@ -26,7 +26,8 @@
     "test:airgap": "node test/airgap.cjs",
     "test:remote-signer": "node test/remote-signer.cjs",
     "test:walletconnect": "node test/walletconnect.cjs",
-    "test:consensus-key": "node test/consensus-key.cjs"
+    "test:consensus-key": "node test/consensus-key.cjs",
+    "test:upgrade": "node test/upgrade.cjs"
   },
   "devDependencies": {
     "acorn": "8.19.0",

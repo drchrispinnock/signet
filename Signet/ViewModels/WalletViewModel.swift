@@ -269,6 +269,11 @@ final class WalletViewModel {
     var isPresentingNetworks = false
     var isPresentingShieldSettings = false
     var isPresentingBuy = false
+    var isPresentingUpgrade = false
+    /// Where the selected account stands on stateful accounts (`WalletViewModel+Upgrade.swift`),
+    /// and the account, network and node it was read for.
+    var accountUpgradeState: AccountUpgradeState?
+    var accountUpgradeStateKey: String?
 
     /// Governance is for bakers whose key we can sign with, and, with Layer 2 on, for an
     /// account that is some baker's Etherlink voting key.
@@ -696,6 +701,9 @@ final class WalletViewModel {
     private var proposalStore: any MultisigProposalStore
     private(set) var isConnectingLedger = false
     private var walletStore: any WalletStore
+    /// The key store and generator, for the flows kept in their own files (`WalletViewModel+Upgrade.swift`).
+    var currentWalletStore: any WalletStore { walletStore }
+    var currentKeyGenerator: KeyGenerator { keyGenerator }
     private var stateStore: any AppStateStore
     private var state: AppState
     /// An octez-client directory to offer for import, or `nil` to never offer.
@@ -969,6 +977,7 @@ final class WalletViewModel {
         // apart from it, so a failing balance or history read cannot hide Governance.
         async let votingKeys: Void = checkEtherlinkVotingKeys()
         async let evmAlias: Void = refreshLinkedEVMAddress()
+        async let upgradeState: Void = refreshAccountUpgradeState()
 
         struct Snapshot {
             var tezBalance: TezBalance?
@@ -1014,6 +1023,7 @@ final class WalletViewModel {
 
         await votingKeys
         await evmAlias
+        await upgradeState
         // Publish only into the context the load was started for.
         guard currentContext == mine else { return }
         isLoading = false
@@ -1125,6 +1135,29 @@ final class WalletViewModel {
         wallets = (try? walletStore.load()) ?? wallets + [wallet]
         select(wallet)
         await backUp()
+    }
+
+    /// Writes a new rescue key (protocol Vienna) under a free `<account alias>-rescue` alias, as
+    /// octez-client keeps one, encrypted with `passphrase` when one is given, and backs the
+    /// directory up. The selection does not change. The key is on disk before it signs anything.
+    func storeRescueKey(for account: Wallet, passphrase: String?) async throws -> Wallet {
+        if let passphrase, passphrase.count < Self.minimumPassphraseLength { throw WalletError.passphraseTooShort }
+        let store = walletStore
+        let revision = walletDirectoryRevision
+        let material = try await keyGenerator.generateRescueKey()
+        var secretKey = material.secretKey
+        var kind = KeyKind.unencrypted
+        if let passphrase {
+            secretKey = try await keyGenerator.encrypt(secretKey: material.secretKey, passphrase: passphrase)
+            kind = .encrypted
+        }
+        guard walletDirectoryRevision == revision else { throw WalletError.directoryChanged }
+        let alias = StatefulAccount.rescueAlias(for: account.alias, taken: Set(wallets.map(\.alias)))
+        let wallet = Wallet(alias: alias, address: Address(material.address), scheme: .tz6, publicKey: material.publicKey, keyKind: kind)
+        try store.add(wallet, secretKey: secretKey)
+        storedWallets = (try? store.load()) ?? storedWallets + [wallet]
+        await backUp()
+        return wallet
     }
 
     /// Removes the selected account from the key store (secret key included). Encrypted keys must

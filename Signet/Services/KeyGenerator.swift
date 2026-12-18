@@ -59,6 +59,18 @@ struct KeyGenerator: Sendable {
         }
     }
 
+    /// A new SLH-DSA-SHA2-128s key (SLsk…, SLpk…, a tz6 address): on Vienna, a rescue key. Made in
+    /// the bridge with the library octez.js signs with (CryptoKit has no SLH-DSA).
+    func generateRescueKey() async throws -> KeyMaterial {
+        let result = try await bridge.call("generateKeyPair", ["slhdsa"])
+        guard let secret = result["secretKey"]?.stringValue, secret.hasPrefix("SLsk"),
+              let publicKey = result["publicKey"]?.stringValue, publicKey.hasPrefix("SLpk"),
+              let address = result["address"]?.stringValue, address.hasPrefix("tz6"),
+              StatefulAccount.rescuePublicKey(ofSecretKey: secret) == publicKey
+        else { throw KeyError.badBridgeResponse("not an SLH-DSA key pair") }
+        return KeyMaterial(scheme: .tz6, publicKey: publicKey, address: address, secretKey: secret)
+    }
+
     /// Encrypts a clear-text secret key with `passphrase` in octez-client's format (edesk/spesk/p2esk/BLesk).
     func encrypt(secretKey: String, passphrase: String) async throws -> String {
         let result = try await bridge.call("encryptSecretKey", [secretKey, passphrase])

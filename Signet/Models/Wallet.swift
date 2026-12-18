@@ -46,7 +46,7 @@ enum KeyKind: String, Codable, Sendable {
     var signsMessages: Bool { canSign && self != .airgap }
 
     /// Base58 prefixes of octez-encrypted secret keys.
-    static let encryptedKeyPrefixes: Set<String> = ["edesk", "spesk", "p2esk", "BLesk", "mdesk"]
+    static let encryptedKeyPrefixes: Set<String> = ["edesk", "spesk", "p2esk", "BLesk", "mdesk", "SLesk"]
 
     /// The `secret_keys` locator for a base58 secret key: `encrypted:` for edesk-style keys, else `unencrypted:`.
     static func locator(forSecretKey key: String) -> String {

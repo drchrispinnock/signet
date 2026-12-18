@@ -449,6 +449,58 @@ struct TaquitoChainService: ChainService {
         return r["wellFormed"]?.boolValue == false ? .malformed : .wrong
     }
 
+    // MARK: Stateful accounts (protocol Vienna)
+
+    func accountUpgradeState(for address: Address) async throws -> AccountUpgradeState {
+        try await verifyChain()
+        let r = try await TaquitoBridge.BridgeError.typed { try await bridge.call("accountUpgradeState", [network.rpcURL.absoluteString, address.value]) }
+        return try Self.accountUpgradeState(from: r)
+    }
+
+    static func accountUpgradeState(from r: JSONValue) throws -> AccountUpgradeState {
+        guard let chainID = r["chainId"]?.stringValue else { throw UpgradeError.unexpectedReply(String(describing: r)) }
+        let upgrader = r["upgrader"]?.stringValue.map(Address.init)
+        let hash = r["authenticatorHash"]?.stringValue
+        if let hash, hash.count != 64 || !hash.allSatisfy(\.isHexDigit) { throw UpgradeError.unexpectedReply("authenticator hash \(hash)") }
+        var keyring: [KeyringKey]?
+        if case .array(let items)? = r["keyring"] {
+            keyring = try items.map { item in
+                guard let name = item["name"]?.stringValue, let key = item["publicKey"]?.stringValue else { throw UpgradeError.unexpectedReply(String(describing: item)) }
+                return KeyringKey(name: name, publicKey: key)
+            }
+        }
+        return AccountUpgradeState(upgrader: upgrader, chainID: chainID, authenticatorHash: hash, keyring: keyring)
+    }
+
+    func signAccountUpgrade(account: SigningKey, rescue: SigningKey) async throws -> AccountUpgrade {
+        try await verifyChain()
+        let r = try await signing { try await bridge.sign("signAccountUpgrade", [network.rpcURL.absoluteString, account.bridgeSpec, rescue.bridgeSpec]) }
+        guard let chainID = r["chainId"]?.stringValue, let address = r["account"]?.stringValue, let key = r["rescuePublicKey"]?.stringValue,
+              let proof = r["rescueProof"]?.stringValue, let ack = r["consent"]?.stringValue, let statement = r["statement"]?.stringValue
+        else { throw UpgradeError.unexpectedReply(String(describing: r)) }
+        return AccountUpgrade(chainID: chainID, account: Address(address), rescuePublicKey: key, rescueProof: proof, acknowledgment: ack, statement: statement)
+    }
+
+    func estimateAccountUpgrade(from wallet: Wallet, upgrade: AccountUpgrade) async throws -> TransferEstimate {
+        guard upgrade.account == wallet.address else { throw WalletViewModel.WalletError.contextChanged }
+        let publicKey = try Self.publicKeyArgument(for: wallet)
+        try await verifyChain()
+        let result = try await TaquitoBridge.BridgeError.typed {
+            try await bridge.call("estimateAccountUpgrade", [network.rpcURL.absoluteString, wallet.address.value, publicKey, upgrade.rescuePublicKey, upgrade.rescueProof, upgrade.acknowledgment], timeout: 120)
+        }
+        return try Self.estimate(from: result)
+    }
+
+    func sendAccountUpgrade(from wallet: Wallet, signer: SigningKey, upgrade: AccountUpgrade, limits: OperationLimits) async throws -> SentOperation {
+        guard upgrade.account == wallet.address else { throw WalletViewModel.WalletError.contextChanged }
+        try await verifyChain()
+        let result = try await signing {
+            try await bridge.sign("sendAccountUpgrade", [network.rpcURL.absoluteString, signer.bridgeSpec, upgrade.rescuePublicKey, upgrade.rescueProof, upgrade.acknowledgment, limits.json])
+        }
+        guard let sent = SentOperation(result) else { throw UpgradeError.unexpectedReply(String(describing: result)) }
+        return sent
+    }
+
     /// Fungible tokens from TzKT. Indexer trouble is logged and shown as an empty list.
     func signPayload(signer: SigningKey, payloadHex: String) async throws -> SignedPayload {
         let r = try await signing { try await bridge.sign("signPayload", [signer.bridgeSpec, payloadHex]) }

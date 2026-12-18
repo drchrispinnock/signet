@@ -122,6 +122,36 @@ struct MockChainService: ChainService {
         return SentOperation(hash: "ooMockOutbox")
     }
 
+    /// Accounts upgraded so far in this process, with their rescue keys.
+    nonisolated(unsafe) static var upgradedAccounts: [Address: String] = [:]
+
+    func accountUpgradeState(for address: Address) async throws -> AccountUpgradeState {
+        let rescue = Self.upgradedAccounts[address]
+        return AccountUpgradeState(
+            upgrader: StatefulAccount.upgrader, chainID: "NetXMockChainId1", authenticatorHash: rescue.map { _ in String(repeating: "ab", count: 32) },
+            keyring: rescue.map { [KeyringKey(name: StatefulAccount.defaultKeyName, publicKey: "edpkMock"), KeyringKey(name: StatefulAccount.rescueKeyName, publicKey: $0)] }
+        )
+    }
+
+    func signAccountUpgrade(account: SigningKey, rescue: SigningKey) async throws -> AccountUpgrade {
+        guard case .secret(let accountKey, let passphrase, let address) = account, case .secret(let rescueKey, _, _) = rescue else { throw UpgradeError.cannotUpgrade }
+        if accountKey.hasPrefix("edesk"), passphrase != "correct horse" { throw ChainError.wrongPassphrase }
+        guard let key = StatefulAccount.rescuePublicKey(ofSecretKey: rescueKey) else { throw ChainError.wrongPassphrase }
+        return AccountUpgrade(chainID: "NetXMockChainId1", account: address, rescuePublicKey: key, rescueProof: "SLsigMockProof", acknowledgment: "edsigMockAcknowledgment",
+                              statement: "Tezos: upgrade account \(address.value) on chain NetXMockChainId1 to a stateful account with rescue key \(key).")
+    }
+
+    func estimateAccountUpgrade(from wallet: Wallet, upgrade: AccountUpgrade) async throws -> TransferEstimate {
+        TransferEstimate(fee: Decimal(string: "0.008653")!, burn: Decimal(string: "0.034")!, total: Decimal(string: "0.042653")!, gasLimit: 4980, storageLimit: 136,
+                         limits: OperationLimits(feeMutez: "8653", gasLimit: 4980, storageLimit: 136))
+    }
+
+    func sendAccountUpgrade(from wallet: Wallet, signer: SigningKey, upgrade: AccountUpgrade, limits: OperationLimits) async throws -> SentOperation {
+        if wallet.keyKind == .encrypted, case .secret(_, let passphrase, _) = signer, passphrase != "correct horse" { throw ChainError.wrongPassphrase }
+        Self.upgradedAccounts[wallet.address] = upgrade.rescuePublicKey
+        return SentOperation(hash: "ooMockUpgrade")
+    }
+
     /// Accounts linked so far in this process; a link call adds the sender.
     nonisolated(unsafe) static var linkedAliases: Set<Address> = []
 

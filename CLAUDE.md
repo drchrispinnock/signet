@@ -365,7 +365,31 @@ automatic download is off by default. The updater is not started under the test 
   forges `ff ‖ length ‖ signature`), since octez.js 25.1 forges BLS proofs only; the node's
   refusals read as `ChainError.consensusKeyProofMissing` / `consensusKeyProofIncorrect`.
   `test/consensus-key.cjs` holds Viennanet's own forging and an applied proof;
-  `ViennanetConsensusKeyTests` is the live round trip. "Create proof
+  `ViennanetConsensusKeyTests` is the live round trip.
+  **Stateful accounts (Vienna, December 2026).** "Upgrade to stateful account…" (both menus,
+  after Create proof of possession, shown by `canUpgradeSelectedAccount`: a tz1–tz4 account
+  whose key signs messages, on a node whose protocol has the upgrader and not upgraded yet)
+  opens `UpgradeAccountSheet`. The account sends 0 tez to the native upgrader
+  `KT1UpgradeToStatefuLAccountNow2YZN5k` (`%upgrade`, `Pair rescue_key (Pair proof
+  acknowledgment)`; `StatefulAccount`, `Signet/Models/StatefulAccount.swift`) and from then on
+  has a keyring, `default` (its own key) and `rescue_key`, whose 32-byte hash the node reports
+  (`authenticator_hash`; `accountUpgradeState`, the header's "Stateful" tag). The rescue key is
+  an SLH-DSA-SHA2-128s key (`SLsk`/`SLesk`/`SLpk`, a tz6 key hash, `KeyGenerator.
+  generateRescueKey`, made in the bridge), stored as octez-client stores one (`gen keys --sig
+  slhdsa`): an ordinary alias `<account>-rescue` in the key files, encrypted with its own
+  password when one is given (on by default on mainnet), written by `storeRescueKey` before it
+  signs anything; the dropdown lists such keys under "Rescue keys" with a "Rescue key" tag
+  (`Wallet.isRescueKey`). `WalletViewModel+Upgrade.swift`: `prepareAccountUpgrade` reuses an
+  earlier attempt's `<alias>-rescue` (SLH-DSA is stateless, so that is safe), has the bridge's
+  `signAccountUpgrade` (`src/upgrade.js`, a signing call) make the rescue key's proof of
+  possession ("Tezos proof of possession" ‖ chain ‖ account ‖ key) and the account's signature
+  of the PACK of the upgrader's statement, both checked, then estimates through the
+  approved-limits path; `upgradeAccount` sends it bound to its context (S31). Vienna still
+  accepts the default key's plain signature from an upgraded account, so every other path
+  signs as before (checked live). `test/upgrade.cjs` rebuilds an upgrade Viennanet applied
+  (`test/vienna-upgrade.json`), `UpgradeAccountTests` the model on the mock chain, and
+  `ViennanetUpgradeTests` is the live round trip. Keyrings with more keys, named-key signing
+  and tza accounts are the next steps. "Create proof
   of possession…" (both menus, after Export secret key, shown by `canProveSelectedKey`: a tz4
   account with a clear or encrypted key; Taquito's Ledger signer cannot make one) opens
   `ProofOfPossessionSheet`, which asks the password for an encrypted key, calls
@@ -869,6 +893,8 @@ automatic download is off by default. The updater is not started under the test 
 
 ## Requirements and open decisions
 
+- tz6 is two things: on Quantumnet an XMSS key (`xmpk`), on Vienna the key hash of an
+  SLH-DSA key (`SLpk`), which Signet keeps only as a rescue key. The key prefix tells them apart.
 - Address schemes tz1 through tz5 are supported. tz5 (ML-DSA-44, public keys `mdpk`, secret
   `mdsk` = 2560-byte secret key ‖ 1312-byte public key, signatures `mdsig`) came with Taquito
   25.1.0-beta0 (October 2026): keys are generated in the bridge with `@noble/post-quantum`
@@ -1271,7 +1297,14 @@ automatic download is off by default. The updater is not started under the test 
 
 ## Taquito bridge
 
-**The library is octez.js, not Taquito (November 2026).** `@tezos-x/octez.js` 25.1.0-rc.2 (a release candidate, pinned exactly; move to 25.1.0 when it ships) is
+**The library is octez.js, not Taquito (November 2026).** Since December 2026 the bridge
+builds against a vendored octez.js 26.0.0 (`TaquitoBridge/vendor/octez.js`: tarballs made with
+`npm pack`, `file:` dependencies and `overrides` in `package.json`): Arthur Breitman's public
+`murbard@stateful-accounts` branch of trilitech/octez.js with our patches in
+`vendor/octez.js/patches` (the constants fix, and Vienna's formats: SLH-DSA keys and
+signatures, the rescue key and upgrade, the 32-byte authenticator hash). Its README says how to
+rebuild the tarballs; go back to a published release once octez.js ships Vienna's stateful
+accounts. octez.js is
 Trilitech's fork of Taquito with the same API under other package names (`@taquito/taquito` →
 `@tezos-x/octez.js`, `@taquito/<x>` → `@tezos-x/octez.js-<x>`); where this file says Taquito,
 read octez.js. The Swift names (`TaquitoBridge`, `TaquitoChainService`, `taquito-bridge.js`)

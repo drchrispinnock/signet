@@ -43,6 +43,8 @@ struct WalletIdentityView: View {
                     if wallet.keyKind == .airgap { airGapTag }
                     if wallet.keyKind == .remote { remoteTag }
                     if wallet.isSessionOnly { sessionTag }
+                    if wallet.isRescueKey { rescueKeyTag }
+                    if model.selectedAccountIsStateful { statefulTag }
                 }
                 .fixedSize()
                 .padding(.leading, 2)
@@ -64,7 +66,8 @@ struct WalletIdentityView: View {
     /// The alias doubles as the wallet switcher.
     private var walletPicker: some View {
         Menu {
-            let mine = model.wallets.filter { $0.keyKind != .none }
+            let mine = model.wallets.filter { $0.keyKind != .none && !$0.isRescueKey }
+            let rescueKeys = model.wallets.filter { $0.keyKind != .none && $0.isRescueKey }
             let book = model.wallets.filter { $0.keyKind == .none && !$0.address.isContract }
             let contracts = model.wallets.filter { $0.address.isContract }
             if !mine.isEmpty {
@@ -75,6 +78,9 @@ struct WalletIdentityView: View {
             }
             if !contracts.isEmpty {
                 Section("Contracts") { ForEach(contracts) { pickerItem($0) } }
+            }
+            if !rescueKeys.isEmpty {
+                Section("Rescue keys") { ForEach(rescueKeys) { pickerItem($0) } }
             }
         } label: {
             HStack(spacing: 6) {
@@ -99,6 +105,27 @@ struct WalletIdentityView: View {
             .padding(.vertical, 2)
             .background(Capsule().fill(.quaternary))
             .foregroundStyle(.secondary)
+    }
+
+    private var statefulTag: some View {
+        Label("Stateful", systemImage: "key.2.on.ring")
+            .font(.caption2.weight(.semibold))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(Capsule().fill(.quaternary))
+            .foregroundStyle(.secondary)
+            .help(model.selectedRescueKey.map { "A stateful account: its keyring holds its key and the rescue key “\($0.alias)”." }
+                  ?? "A stateful account: its keyring holds its key and a rescue key, which is not in this wallet directory.")
+    }
+
+    private var rescueKeyTag: some View {
+        Label("Rescue key", systemImage: "lifepreserver")
+            .font(.caption2.weight(.semibold))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(Capsule().fill(.quaternary))
+            .foregroundStyle(.secondary)
+            .help("A post-quantum SLH-DSA key, the rescue key of a stateful account. Its own tz6 address holds no tez; keep the key and its backups safe.")
     }
 
     private var watchOnlyTag: some View {
@@ -253,6 +280,9 @@ struct OperationsMenuItems: View {
                 .disabled(!model.canExportSelectedKey)
             if model.canProveSelectedKey {
                 Button("Create proof of possession…") { model.isPresentingProofOfPossession = true }
+            }
+            if model.canUpgradeSelectedAccount {
+                Button("Upgrade to stateful account…") { model.isPresentingUpgrade = true }
             }
             Divider()
             Button("Add address…") { model.isPresentingAddAddress = true }
