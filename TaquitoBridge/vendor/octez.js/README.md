@@ -9,6 +9,9 @@ Arthur Breitman's `murbard@stateful-accounts` branch of https://github.com/trili
   `SLsig`), the whole-value checksum of multipart Base58, SLH-DSA signing and verification, the
   SLH-DSA rescue key and Vienna's upgrade parameter, the 32-byte authenticator hash, and
   detection by the upgrader's address.
+- `0003`: Vienna's named-key (`For_auth`) signatures (a case byte, a 32-byte hash, always
+  present) and keyring entries with a proof of possession for every key, checked against
+  operations Viennanet applied.
 
 To rebuild the tarballs:
 
