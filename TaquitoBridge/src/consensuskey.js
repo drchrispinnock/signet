@@ -15,7 +15,7 @@
 import { bls12_381 } from "@noble/curves/bls12-381";
 import { RpcClient } from "@tezos-x/octez.js-rpc";
 import { b58DecodeAndCheckPrefix, b58Encode, PrefixV2, POP_DST, verifySignature } from "@tezos-x/octez.js-utils";
-import { encodedPublicKey, encodedPublicKeyHash } from "./rawforge.js";
+import { encodedPublicKey, encodedPublicKeyHash, signatureBytes } from "./rawforge.js";
 import { signerFor } from "./signers.js";
 
 const LABEL = "Tezos consensus key";
@@ -56,8 +56,12 @@ export function checkConsensusKeyProof(chainId, delegate, publicKey, proof) {
  * read the whole request rather than say the proof is wrong.
  */
 export async function verifyConsensusKeyProof(rpcUrl, delegate, publicKey, proof) {
+  const text = typeof proof === "string" ? proof.trim() : "";
+  let wellFormed = true;
+  try { signatureBytes(text); } catch { wellFormed = false; }
+  if (!wellFormed) return { valid: false, wellFormed };
   const chainId = await new RpcClient(rpcUrl).getChainId();
-  return { valid: checkConsensusKeyProof(chainId, delegate, publicKey, typeof proof === "string" ? proof.trim() : proof) };
+  return { valid: checkConsensusKeyProof(chainId, delegate, publicKey, text), wellFormed };
 }
 
 /**

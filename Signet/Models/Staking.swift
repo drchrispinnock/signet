@@ -123,6 +123,12 @@ enum StakingOperation: Hashable, Sendable {
     }
 }
 
+/// What a pasted consensus key proof is: one signature that proves the key for the baker, a
+/// signature that does not, or not a single well-formed signature at all.
+enum ConsensusKeyProofCheck: Sendable, Equatable {
+    case valid, wrong, malformed
+}
+
 /// Which consensus and companion keys carry a proof. Before Vienna only a BLS key proves
 /// possession, over its own public key; from Vienna every key signs a message bound to the chain
 /// and the delegate ("Tezos consensus key" ‖ chain id ‖ delegate ‖ key), and the node refuses an

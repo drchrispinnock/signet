@@ -47,7 +47,7 @@ protocol ChainService: Sendable {
     func consensusKeyProof(signer: SigningKey, delegate: Address) async throws -> String
     /// Whether a pasted `proof` is `publicKey`'s Vienna proof for `delegate` on this chain; a
     /// malformed one is not (the node would refuse to read the request at all).
-    func verifyConsensusKeyProof(_ proof: String, publicKey: String, delegate: Address) async throws -> Bool
+    func verifyConsensusKeyProof(_ proof: String, publicKey: String, delegate: Address) async throws -> ConsensusKeyProofCheck
 
     // Etherlink bridge (0.9.1): a layer 1 deposit to the wallet's own account on the rollup.
     func estimateEtherlinkDeposit(from wallet: Wallet, amount: Decimal) async throws -> TransferEstimate
@@ -205,6 +205,8 @@ enum ChainError: LocalizedError, Equatable {
     case consensusKeyProofMissing
     /// Vienna: the proof is not this key's for this baker on this chain (`incorrect_consensus_key_proof`).
     case consensusKeyProofIncorrect
+    /// A pasted proof that is not one well-formed signature (extra text, a damaged character).
+    case consensusKeyProofMalformed
     /// The node refused to simulate because the source cannot pay: it holds no tez on this
     /// network (`empty_implicit_contract`) or too little for the fee (`balance_too_low`).
     case cannotPayFee
@@ -220,6 +222,7 @@ enum ChainError: LocalizedError, Equatable {
         case .wrongChain(let expected, let found): "The node serves chain \(found), not \(expected)."
         case .proofOfPossessionRequired: "This account's first operation reveals its key with a proof of possession, which needs the secret key."
         case .cannotPayFee: "This account holds no tez on this network, or too little to pay the fee."
+        case .consensusKeyProofMalformed: "That is not a proof: the field should hold a single signature (edsig…, spsig1…, p2sig… or BLsig…) and nothing else. Clear it and paste the proof again."
         case .consensusKeyProofMissing: "On this network every consensus and companion key needs its proof of possession."
         case .consensusKeyProofIncorrect: "The proof of possession is not this key's proof for this baker on this network. Make it again with octez-client create consensus key proof for <key> and delegate <baker>, on the network the baker is on."
         case .wrongPassphrase: "Incorrect password for this account."

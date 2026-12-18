@@ -442,10 +442,11 @@ struct TaquitoChainService: ChainService {
         return proof
     }
 
-    func verifyConsensusKeyProof(_ proof: String, publicKey: String, delegate: Address) async throws -> Bool {
+    func verifyConsensusKeyProof(_ proof: String, publicKey: String, delegate: Address) async throws -> ConsensusKeyProofCheck {
         try await verifyChain()
         let r = try await TaquitoBridge.BridgeError.typed { try await bridge.call("verifyConsensusKeyProof", [network.rpcURL.absoluteString, delegate.value, publicKey, proof]) }
-        return r["valid"]?.boolValue == true
+        if r["valid"]?.boolValue == true { return .valid }
+        return r["wellFormed"]?.boolValue == false ? .malformed : .wrong
     }
 
     /// Fungible tokens from TzKT. Indexer trouble is logged and shown as an empty list.

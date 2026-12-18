@@ -1680,8 +1680,10 @@ final class WalletViewModel {
     /// chain, so that a wrong or damaged one is worded before anything is estimated.
     func checkPastedConsensusKeyProof(_ proof: String, publicKey: String) async throws {
         guard let baker = selectedWallet else { throw SendViewModel.SendError.noSecretKey }
-        guard try await chain.verifyConsensusKeyProof(proof, publicKey: publicKey, delegate: baker.address) else {
-            throw ChainError.consensusKeyProofIncorrect
+        switch try await chain.verifyConsensusKeyProof(proof, publicKey: publicKey, delegate: baker.address) {
+        case .valid: return
+        case .wrong: throw ChainError.consensusKeyProofIncorrect
+        case .malformed: throw ChainError.consensusKeyProofMalformed
         }
     }
 
