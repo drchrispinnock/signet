@@ -123,7 +123,7 @@ final class TaquitoBridge: @unchecked Sendable {
     /// a device still signing. `npm test` (signing-exports.cjs) checks the JavaScript sources against this
     /// list, so a new export that signs cannot be left out unnoticed.
     static let signingCalls: Set<String> = [
-        "sendTransfer", "sendStakingOperation", "sendRawOperation", "sendGovernanceOperation", "sendEtherlinkDeposit", "sendEtherlinkLink", "sendEtherlinkWithdrawal", "sendEvmCall", "sendEtherlinkGovernance", "sendTokenTransfer", "sendShieldDeposit", "sendOutboxExecution", "sendAccountUpgrade", "sendNamedTransaction",
+        "sendTransfer", "sendStakingOperation", "sendRawOperation", "sendGovernanceOperation", "sendEtherlinkDeposit", "sendEtherlinkLink", "sendEtherlinkWithdrawal", "sendEvmCall", "sendEtherlinkGovernance", "sendTokenTransfer", "sendShieldDeposit", "sendOutboxExecution", "sendAccountUpgrade", "sendNamedTransaction", "sendInitTza",
         "injectSignedBytes", "multisigOriginate", "multisigSubmit", "multisigSign", "signPayload", "provePossession", "consensusKeyProof", "signAccountUpgrade", "keyringProof",
         "octezConnectExecute", "octezConnectSign", "ledgerGetAddress", "ledgerAppVersion",
     ]

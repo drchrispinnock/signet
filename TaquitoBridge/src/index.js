@@ -605,3 +605,4 @@ export async function waitForRawOperation(rpcUrl, hash, maxBlocks = 12) {
 
 export { consensusKeyProof, consensusKeyProofRule, checkConsensusKeyProof, verifyConsensusKeyProof } from "./consensuskey.js";
 export { namedCallParams, keyringProofMessage, checkKeyringProof, keyringProof, estimateNamedTransaction, sendNamedTransaction } from "./keyring.js";
+export { tzaAddress, initTzaParams, estimateInitTza, sendInitTza } from "./tza.js";

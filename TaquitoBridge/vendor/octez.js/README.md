@@ -12,6 +12,10 @@ Arthur Breitman's `murbard@stateful-accounts` branch of https://github.com/trili
 - `0003`: Vienna's named-key (`For_auth`) signatures (a case byte, a 32-byte hash, always
   present) and keyring entries with a proof of possession for every key, checked against
   operations Viennanet applied.
+- `0004`: Vienna's `init_account`: `initial_keyring` with every key's proof for the tza address
+  (a `default` and an SLH-DSA `rescue_key`), no `bls_proofs` or `set_rescue_key`, and the
+  creation batch signed by name with the hash of that keyring, checked against a tza account
+  created on Viennanet.
 
 To rebuild the tarballs:
 
