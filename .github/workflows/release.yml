@@ -20,6 +20,11 @@ concurrency:
 # release whose build failed or whose assets are incomplete; it is published only after the zip
 # and the appcast are both attached. The committed bridge bundle must match a clean rebuild from
 # the lockfile, and the offline bridge regression must pass, before anything is archived.
+#
+# Dev releases: a tag with a hyphen (v0.10.0-dev.1) is built, signed and notarised the same way
+# but published as a GitHub pre-release that is never marked latest, so `releases/latest`, and
+# with it Sparkle's update feed, stays on the last real release, and the Homebrew tap is left
+# alone. The tag may sit on a feature branch: nothing is merged into main or release.
 on:
   push:
     tags: ["v*"]
@@ -33,6 +38,8 @@ jobs:
     # A hung step fails the run instead of holding the runner for GitHub's six-hour limit.
     timeout-minutes: 45
     env:
+      # A hyphen in the tag (v0.10.0-dev.1) makes it a pre-release (see the top of this file).
+      PRERELEASE: ${{ contains(github.ref_name, '-') }}
       # The secrets context cannot be used in step `if`s, so surface presence as job env.
       HAS_DEVELOPER_ID: ${{ secrets.DEVELOPER_ID_P12 != '' && secrets.DEVELOPER_ID != '' }}
       HAS_NOTARY: ${{ secrets.NOTARY_APPLE_ID != '' }}
@@ -122,7 +129,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release create "$GITHUB_REF_NAME" --draft \
+            pre=""; [ "$PRERELEASE" = "true" ] && pre="--prerelease"
+            gh release create "$GITHUB_REF_NAME" --draft $pre \
               --title "Signet $GITHUB_REF_NAME" --generate-notes
           else
             [ "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)" = "true" ] || {
@@ -160,13 +168,21 @@ jobs:
             dist/appcast.xml dist/signet-wallet.rb --clobber
 
       - name: Publish the release
-        # Only now does releases/latest (and so the update feed) move to this version.
+        # Only now does releases/latest (and so the update feed) move to this version. A
+        # pre-release is published without it: the feed stays on the last real release.
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release edit "$GITHUB_REF_NAME" --draft=false --latest
+        run: |
+          if [ "$PRERELEASE" = "true" ]; then
+            gh release edit "$GITHUB_REF_NAME" --draft=false --prerelease --latest=false
+          else
+            gh release edit "$GITHUB_REF_NAME" --draft=false --latest
+          fi
 
   homebrew:
     needs: release
+    # A dev release (a hyphen in the tag) never reaches the tap.
+    if: ${{ !contains(github.ref_name, '-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

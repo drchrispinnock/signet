@@ -75,7 +75,7 @@ plus `dist/appcast.xml`, the Sparkle feed for that one release (see Updates belo
 notarised and stapled itself, for people downloading from the release page; Sparkle never
 downloads the image, only the zip is given to `generate_appcast`.
 Pushing a `v*` tag runs `.github/workflows/release.yml`, which does the same on a macOS runner and
-attaches the zip, the disk image and the appcast to a GitHub release; signing and notarisation switch on when the repository
+attaches the zip, the disk image and the appcast to a GitHub release; a tag with a hyphen (`v0.10.0-dev.1`) is a **dev release**: built and signed the same way but published as a GitHub pre-release, never marked latest (so Sparkle's feed and existing installs stay on the last real release) and never sent to the Homebrew tap; it may be tagged on a feature branch. Its build number is the branch's commit count, so a dev install is only offered a later real release whose count is higher; signing and notarisation switch on when the repository
 secrets described in the workflow exist. Since 0.4.2 those secrets are set, so tagged releases
 are Developer ID signed and notarised (identity `Developer ID Application: Christopher Pinnock
 (CP8YGC8C4P)`; local builds use `NOTARY_PROFILE=signet-notary`). Setup notes are in
