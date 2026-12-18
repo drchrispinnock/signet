@@ -43,6 +43,12 @@ struct ConsensusKeyProofTests {
         model.select(baker)
         #expect(try await model.consensusKeyProof(by: key, passphrase: nil) == "edsigMockConsensusKeyProof")
         await #expect(throws: SendViewModel.SendError.noSecretKey) { _ = try await model.consensusKeyProof(by: ledger, passphrase: nil) }
+
+        // A pasted proof is checked before anything is estimated.
+        try await model.checkPastedConsensusKeyProof("edsigMockConsensusKeyProof", publicKey: key.publicKey!)
+        await #expect(throws: ChainError.consensusKeyProofIncorrect) {
+            try await model.checkPastedConsensusKeyProof("edsigMockConsensusKeyProofx", publicKey: key.publicKey!)
+        }
     }
 }
 
@@ -77,6 +83,10 @@ struct ViennanetConsensusKeyTests {
         }
         let proof = try await chain.consensusKeyProof(signer: consensusSigner, delegate: wallet.address)
         #expect(proof.hasPrefix("edsig"))
+        // What the sheet checks before estimating a pasted proof.
+        #expect(try await chain.verifyConsensusKeyProof(proof, publicKey: consensus.publicKey, delegate: wallet.address))
+        #expect(try await !chain.verifyConsensusKeyProof(othersProof, publicKey: consensus.publicKey, delegate: wallet.address))
+        #expect(try await !chain.verifyConsensusKeyProof(String(proof.dropLast()) + "x", publicKey: consensus.publicKey, delegate: wallet.address))
         let setConsensus = StakingOperation.updateConsensusKey(publicKey: consensus.publicKey, proof: proof)
         let c = try await chain.performStaking(setConsensus, from: wallet, signer: signer, limits: try #require(try await chain.estimateStaking(setConsensus, from: wallet).limits)).hash
         _ = try await chain.waitForConfirmation(of: c)

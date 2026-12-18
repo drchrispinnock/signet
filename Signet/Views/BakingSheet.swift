@@ -384,7 +384,9 @@ struct BakingSheet: View {
                         ? try await model.consensusKeyProof(by: keyWallet, passphrase: password)
                         : try await model.proofOfPossession(for: keyWallet, passphrase: password)
                 } else {
-                    proof = pastedProof.trimmingCharacters(in: .whitespaces)
+                    let pasted = pastedProof.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if everyKeyProves { try await model.checkPastedConsensusKeyProof(pasted, publicKey: publicKey) }
+                    proof = pasted
                 }
             }
             startConfirm(role == .consensus ? .updateConsensusKey(publicKey: publicKey, proof: proof) : .updateCompanionKey(publicKey: publicKey, proof: proof))

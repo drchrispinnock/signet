@@ -24,6 +24,7 @@ extension TestChainService {
     func proofOfPossession(signer: SigningKey) async throws -> String { "BLsigTest" }
     func consensusKeyProofRule() async throws -> ConsensusKeyProofRule { .blsKeysOnly }
     func consensusKeyProof(signer: SigningKey, delegate: Address) async throws -> String { "edsigTest" }
+    func verifyConsensusKeyProof(_ proof: String, publicKey: String, delegate: Address) async throws -> Bool { proof == "edsigTest" }
     func estimateEtherlinkDeposit(from wallet: Wallet, amount: Decimal) async throws -> TransferEstimate { TransferEstimate(fee: 0.001, burn: 0, total: amount + 0.001, gasLimit: 0, storageLimit: 0, limits: OperationLimits(feeMutez: "1000", gasLimit: 0, storageLimit: 0)) }
     func sendEtherlinkDeposit(from wallet: Wallet, signer: SigningKey, amount: Decimal, limits: OperationLimits) async throws -> SentOperation { SentOperation(hash: "ooTest") }
     func estimateShieldDeposit(from wallet: Wallet, deposit: ShieldDeposit) async throws -> TransferEstimate { TransferEstimate(fee: 0.001, burn: 0, total: deposit.amount + 0.001, gasLimit: 0, storageLimit: 0, limits: OperationLimits(feeMutez: "1000", gasLimit: 0, storageLimit: 0)) }

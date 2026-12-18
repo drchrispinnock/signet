@@ -357,7 +357,10 @@ automatic download is off by default. The updater is not started under the test 
   `.blsKeysOnly`) decides; the Baking sheet reads it when it opens and then asks for a proof for
   every key, made by `WalletViewModel.consensusKeyProof(by:passphrase:)` (the bridge's
   `src/consensuskey.js`, `consensusKeyProof`, a signing call, software keys only, checked before
-  it is returned) when the key is one of our clear or encrypted accounts, pasted otherwise. A
+  it is returned) when the key is one of our clear or encrypted accounts, pasted otherwise; a
+  pasted proof is checked first against the key, the baker and the chain
+  (`checkPastedConsensusKeyProof`, the bridge's `verifyConsensusKeyProof`), since the node answers
+  a malformed one with a bare "failed to parse the request body" rather than a wrong proof. A
   non-BLS proof goes through the raw path (`TaquitoChainService.needsRawPath`; `rawforge.js`
   forges `ff ‖ length ‖ signature`), since octez.js 25.1 forges BLS proofs only; the node's
   refusals read as `ChainError.consensusKeyProofMissing` / `consensusKeyProofIncorrect`.

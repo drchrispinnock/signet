@@ -51,6 +51,16 @@ export function checkConsensusKeyProof(chainId, delegate, publicKey, proof) {
 }
 
 /**
+ * Whether a pasted `proof` is `publicKey`'s proof for `delegate` on the chain the node at `rpcUrl`
+ * serves (pinned by the caller). A malformed proof is simply not one: the node would refuse to
+ * read the whole request rather than say the proof is wrong.
+ */
+export async function verifyConsensusKeyProof(rpcUrl, delegate, publicKey, proof) {
+  const chainId = await new RpcClient(rpcUrl).getChainId();
+  return { valid: checkConsensusKeyProof(chainId, delegate, publicKey, typeof proof === "string" ? proof.trim() : proof) };
+}
+
+/**
  * Which keys need a proof on the node's protocol: "every" from Vienna (its constants carry
  * `tz7_consensus_key_enable`, which arrived with the rule), else "bls".
  */

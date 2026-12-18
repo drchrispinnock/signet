@@ -36,6 +36,10 @@ const forged = '3f167294c85d498b83db86290d0c3befc6f3ff1fba9ddca27c34947d80331edc
   assert.equal(ck.checkConsensusKeyProof(chain, baker, key, proof), true);
   assert.equal(ck.checkConsensusKeyProof(chain, 'tz1KqTpEZ7Yob7QbPE4Hy4Wo8fHG8LhKxZSx', key, proof), false, 'bound to the delegate');
   assert.equal(ck.checkConsensusKeyProof('NetXdQprcVkpaWU', baker, key, proof), false, 'bound to the chain');
+  // A damaged proof (checksum broken: the node then refuses to read the request at all) is not one.
+  assert.equal(ck.checkConsensusKeyProof(chain, baker, key, proof.slice(0, -1) + 'x'), false);
+  assert.equal(ck.checkConsensusKeyProof(chain, baker, key, proof + 'x'), false);
+  assert.equal(ck.checkConsensusKeyProof(chain, baker, key, 'not a proof'), false);
 
   // Raw forging carries an Ed25519 proof exactly as the node forges it; BLS proofs still work.
   assert.equal(raw.forgeRawOperation(branch, contents), forged);

@@ -45,6 +45,9 @@ protocol ChainService: Sendable {
     /// Vienna's proof, by the key in `signer`, that `delegate` may set it as its consensus or
     /// companion key on this chain (software keys only).
     func consensusKeyProof(signer: SigningKey, delegate: Address) async throws -> String
+    /// Whether a pasted `proof` is `publicKey`'s Vienna proof for `delegate` on this chain; a
+    /// malformed one is not (the node would refuse to read the request at all).
+    func verifyConsensusKeyProof(_ proof: String, publicKey: String, delegate: Address) async throws -> Bool
 
     // Etherlink bridge (0.9.1): a layer 1 deposit to the wallet's own account on the rollup.
     func estimateEtherlinkDeposit(from wallet: Wallet, amount: Decimal) async throws -> TransferEstimate

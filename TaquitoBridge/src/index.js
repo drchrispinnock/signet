@@ -588,4 +588,4 @@ export async function waitForRawOperation(rpcUrl, hash, maxBlocks = 12) {
 
 // ---- Consensus and companion key proofs (Vienna) ------------------------------------------------
 
-export { consensusKeyProof, consensusKeyProofRule, checkConsensusKeyProof } from "./consensuskey.js";
+export { consensusKeyProof, consensusKeyProofRule, checkConsensusKeyProof, verifyConsensusKeyProof } from "./consensuskey.js";
