@@ -70,11 +70,29 @@ struct SendSheet: View {
         return send
     }
 
+    /// "Signs with" for a stateful sender with more than one key Signet can sign with: the same
+    /// choice as the header's (layer 1 only; the estimate uses the key chosen here).
+    @ViewBuilder private var signsWithRow: some View {
+        let options = model.signingKeyOptions(for: sender)
+        if model.knownKeyring(for: sender) != nil, options.count > 1, let current = model.operationSigningKey(of: sender) {
+            Picker("Signs with", selection: Binding(
+                get: { current.key.publicKey },
+                set: { key in if let option = options.first(where: { $0.key.publicKey == key }) { model.chooseSigningKey(option.key, for: sender) } }
+            )) {
+                ForEach(options, id: \.key) { option in
+                    Text("\(option.key.name) · \(option.key.schemeName)" + (option.wallet.id == sender.id ? "" : " · “\(option.wallet.alias)”"))
+                        .tag(option.key.publicKey)
+                }
+            }
+            .help("The key of this account's keyring that signs. The choice is kept for the account, as in the header.")
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             switch send.step {
             case .compose:
-                ComposeTransferView(send: send, network: network, side: $side, canSwitch: canSwitch, onCancel: { dismiss() })
+                ComposeTransferView(send: send, network: network, side: $side, canSwitch: canSwitch, signsWith: AnyView(signsWithRow), onCancel: { dismiss() })
             case .confirm, .sending:
                 ConfirmTransferView(send: send, network: network)
             case .sent, .unknown, .confirmed:
@@ -99,6 +117,8 @@ private struct ComposeTransferView: View {
     let network: Network
     @Binding var side: ChainSide
     let canSwitch: Bool
+    /// "Signs with" for a stateful sender (layer 1 only).
+    let signsWith: AnyView
     let onCancel: () -> Void
     @FocusState private var focus: Field?
     private enum Field { case recipient, amount }
@@ -123,6 +143,8 @@ private struct ComposeTransferView: View {
                     }
                 }
             }
+
+            if side != .etherlink { signsWith }
 
             VStack(alignment: .leading, spacing: 6) {
                 TextField("To", text: $send.recipientText, prompt: Text(send.acceptsEVMAddresses ? "tz1, tz2, tz3 or 0x address, name.tez, or an account" : send.implicitAccountsOnly ? "tz1, tz2 or tz3 address, name.tez, or an account from your list" : "Address, name.tez, or an account from your list"))

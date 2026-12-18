@@ -26,6 +26,12 @@ extension WalletViewModel {
         return state.isAvailable && !state.isStateful
     }
 
+    /// The Upgrade item shown but off: a suitable account on a network with stateful accounts
+    /// that holds no tez yet, since the upgrade is an operation it pays for itself.
+    var upgradeNeedsTez: Bool {
+        canUpgrade(selectedWallet) && accountNotOnChain && statefulNetworks.contains(statefulNetworkKey)
+    }
+
     /// Whether the selected account is a stateful account (header tag).
     /// A tza account is one from its creation.
     var selectedAccountIsStateful: Bool {

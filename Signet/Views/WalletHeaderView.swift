@@ -345,6 +345,10 @@ struct OperationsMenuItems: View {
             }
             if model.canUpgradeSelectedAccount {
                 Button("Upgrade to stateful account…") { model.isPresentingUpgrade = true }
+            } else if model.upgradeNeedsTez {
+                // The upgrade is an operation the account pays for: it needs tez first.
+                Button("Upgrade to stateful account… (needs tez first)") {}
+                    .disabled(true)
             }
             if model.canManageSelectedKeyring {
                 Button("Keys…") { model.isPresentingKeyring = true }

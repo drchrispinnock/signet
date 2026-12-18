@@ -64,6 +64,23 @@ struct UpgradeAccountTests {
         #expect(!model.canUpgrade(Wallet(alias: "pq", address: Address("tz5WqCLsHRRiX7AXDKxbgXaV1nVLDDkVFkFf"), scheme: .tz5, keyKind: .unencrypted)))
     }
 
+    /// An account with no tez cannot pay for its upgrade: the item is shown, off, saying so.
+    @Test func anUnfundedAccountIsToldItNeedsTez() async throws {
+        let account = try await KeyGenerator().generate(scheme: .tz1)
+        let wallet = Wallet(alias: "Empty", address: Address(account.address), scheme: .tz1, publicKey: account.publicKey, keyKind: .unencrypted)
+        let store = InMemoryWalletStore()
+        try store.add(wallet, secretKey: account.secretKey)
+        MockChainService.unseenAccounts.insert(wallet.address)
+        defer { MockChainService.unseenAccounts.remove(wallet.address) }
+        let model = WalletViewModel(wallets: [wallet], chain: MockChainService(), walletStore: store)
+        model.switchNetwork(to: .weeklynet)
+        model.select(wallet)
+        await model.refresh()
+        #expect(model.accountNotOnChain)
+        #expect(!model.canUpgradeSelectedAccount)
+        #expect(model.upgradeNeedsTez)
+    }
+
     @Test func upgradesOnTheMockChain() async throws {
         let account = try await KeyGenerator().generate(scheme: .tz1)
         let wallet = Wallet(alias: "Upgrader", address: Address(account.address), scheme: .tz1, publicKey: account.publicKey, keyKind: .unencrypted)
