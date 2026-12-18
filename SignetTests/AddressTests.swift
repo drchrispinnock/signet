@@ -30,9 +30,14 @@ struct AddressTests {
 
     @Test func supportedSchemesIncludeMLDSAButNotXMSSYet() {
         #expect(AddressScheme.tz5.isSupported)
-        #expect(AddressScheme.tz5.caveat != nil)
         #expect(AddressScheme.tz6.isSupported == false)
         #expect(AddressScheme.allCases.filter(\.isSupported) == [.tz1, .tz2, .tz3, .tz4, .tz5])
+    }
+
+    /// Vienna takes ML-DSA-44 only as a keyring key, never as an account of its own, so Create
+    /// account offers tz1 to tz4 alone; a tz5 key still loads, imports and signs.
+    @Test func createAccountOffersNoPostQuantumScheme() {
+        #expect(AddressScheme.allCases.filter(\.canCreateAccount) == [.tz1, .tz2, .tz3, .tz4])
     }
 }
 

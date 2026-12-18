@@ -83,6 +83,9 @@ struct WalletCreationTests {
         await #expect(throws: WalletViewModel.WalletError.self) {
             try await model.createWallet(alias: "Quantum", scheme: .tz6)
         }
+        await #expect(throws: WalletViewModel.WalletError.unsupportedScheme(.tz5)) {
+            try await model.createWallet(alias: "ML-DSA", scheme: .tz5)
+        }
         try await model.createWallet(alias: "Main", scheme: .tz1)
         await #expect(throws: WalletViewModel.WalletError.self) {
             try await model.createWallet(alias: "Main", scheme: .tz1)

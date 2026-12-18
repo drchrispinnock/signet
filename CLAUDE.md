@@ -854,8 +854,11 @@ automatic download is off by default. The updater is not started under the test 
   `mdsk` = 2560-byte secret key ‖ 1312-byte public key, signatures `mdsig`) came with Taquito
   25.1.0-beta0 (October 2026): keys are generated in the bridge with `@noble/post-quantum`
   (CryptoKit has no ML-DSA-44) and signed by Taquito's `MLDSAKey` as pure ML-DSA over the Blake2b
-  digest, like Octez. tz5 is live on testnets but feature-flagged on mainnet; the create sheet
-  says so. tz6 (XMSS, public keys `xmpk`, stateful; octez keeps `xmss_slots`) is shown with a
+  digest, like Octez. **Create account no longer offers tz5** (`AddressScheme.canCreateAccount`,
+  tz1 to tz4; December 2026): the Vienna protocol refuses an ML-DSA-44 key as an account of its
+  own (`forbidden_signature_scheme mldsa44 implicit_account`, seen on Viennanet) and takes it only
+  as a key of a stateful account's keyring. Existing tz5 keys (Quantumnet, imports) still load,
+  import and sign (`isSupported`). tz6 (XMSS, public keys `xmpk`, stateful; octez keeps `xmss_slots`) is shown with a
   balance when present but cannot be created or signed with; Taquito rejects tz6 addresses, so
   `TaquitoChainService` fetches its balance by direct RPC.
 - Quantumnet (Nomadic Labs' post-quantum testnet, tz5 enabled, 6 s blocks) is not on teztnets.com:
