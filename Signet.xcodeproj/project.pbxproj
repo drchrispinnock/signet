@@ -20,7 +20,6 @@
 		085B233AC77880DCA51C819A /* WalletViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5E264E393D7C759C2774CF1 /* WalletViewModel.swift */; };
 		08A411B770ABF211793F1F75 /* Blake2s.swift in Sources */ = {isa = PBXBuildFile; fileRef = D47811A27E6DCA933C13141F /* Blake2s.swift */; };
 		08CCFB1467F8E3B1DB2040BA /* UnshieldSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AECB242F13564C4E0715C4D /* UnshieldSheet.swift */; };
-		0AE039314A81EBB02E1ED3F8 /* UpgradeAccountSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB40C28EF20E28E3691C8F06 /* UpgradeAccountSheet.swift */; };
 		0CED335B769FC20C5E1FBF97 /* ChainServiceTestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37D1A33134A80A7023ED60D8 /* ChainServiceTestSupport.swift */; };
 		0D1CBA87D5C676173EF6E37B /* EncryptedKeyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 766EF1D905BA708A70AD1DC1 /* EncryptedKeyTests.swift */; };
 		0DC2DAF901DB2FA364724E8F /* RememberKeySheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C91E197F985BCEF1138D6E /* RememberKeySheet.swift */; };
@@ -39,11 +38,9 @@
 		176A2025E26E5BB0DDB5FEDB /* KeccakTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73AC1D8BDD38FBB6CE11BEF5 /* KeccakTests.swift */; };
 		187F8A19861109D189ACEEA7 /* WalletHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 075C70E256C22BF792C133B6 /* WalletHomeView.swift */; };
 		1989A008D2B48218806C9BF3 /* EndpointPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2480FCA7277757AFED969B9B /* EndpointPolicy.swift */; };
-		19F380187BCBB680FE8201A1 /* TzaAccount.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38B8D224C2672CB37340334C /* TzaAccount.swift */; };
 		19F92B5854FE30FF0AC11B4D /* TransactionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79F498AB6E54AD10BF1747A6 /* TransactionTests.swift */; };
 		1A4899B4CD4C9D3184DE6D45 /* NodeStatusBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7E378D0D006F0FB2F6DEC15 /* NodeStatusBar.swift */; };
 		1E58B28BB008021DE7777CC1 /* DomainRemindersTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95514FD5B20DF65B301862E9 /* DomainRemindersTests.swift */; };
-		1F56D267588D4344EC5312C2 /* WalletViewModel+Tza.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2499EA54153255548FA337CF /* WalletViewModel+Tza.swift */; };
 		1FD01BA37E823824E784F994 /* OctezConnectEndToEnd.swift in Sources */ = {isa = PBXBuildFile; fileRef = 201473B9B33FBAB2EAF7811B /* OctezConnectEndToEnd.swift */; };
 		200A996B9BB378A8A8B94907 /* DAppPairingLinkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6DA319AA4EE1C529012FFFD /* DAppPairingLinkTests.swift */; };
 		21657CE642432486A6E34C3D /* PasswordField.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9392B4A12AA3464ADEA9C2A /* PasswordField.swift */; };
@@ -53,7 +50,6 @@
 		28011E6E2D2AB44E824900D1 /* BakingSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A212889342C7C573BC835EB1 /* BakingSheet.swift */; };
 		2850CA4BE4DA5518E768360B /* 120 in Resources */ = {isa = PBXBuildFile; fileRef = F0055F362ADCC28269463E1E /* 120 */; };
 		297795808F6473E66D33DC6E /* KeyImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E5C8A611C21731B24C6BE2F /* KeyImporter.swift */; };
-		2A1FCB4F50FD3B899366C919 /* TzaSetupSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37A3B3F7C7684C4910A776AF /* TzaSetupSheet.swift */; };
 		2CDB61B2D4F95E3501C8B605 /* PassphraseCacheTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2455C033CF7D0514A4294C2E /* PassphraseCacheTests.swift */; };
 		2D5D776B43B99FBC7D9DC68E /* CreateMultisigSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = D88E3C67501524EFC2417151 /* CreateMultisigSheet.swift */; };
 		2DB09F85CE60E8B10D4554C1 /* GettingStartedTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DED1887E4B6FF251D1DBA07B /* GettingStartedTests.swift */; };
@@ -74,7 +70,6 @@
 		3B98C6A3453632B148FF3379 /* AvatarTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 809437E1132C36D982D2418B /* AvatarTests.swift */; };
 		3CCB5B94FF732598FBAE4303 /* AuditFixTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E08640FEBFABBA503E1C79D /* AuditFixTests.swift */; };
 		3D0B8D5432ECE47685CCBDA0 /* ConsolidatedBalancesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25F210FF1A834DF6C3D693B1 /* ConsolidatedBalancesTests.swift */; };
-		3D53B2B4880938A05FCEE2D5 /* ConsensusKeyProofSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C9D9A2E06FB1975C370786C /* ConsensusKeyProofSheet.swift */; };
 		3FA928776966346A3F440200 /* DAppRequestSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B7333B6F53BDA303AE19D83 /* DAppRequestSheet.swift */; };
 		4143A93F3B3D1453AA18D64D /* XMSSAuthTree.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C2BD19AEA6D61E61FF350B8 /* XMSSAuthTree.swift */; };
 		4211803B900DA67DB7886BE4 /* tzel_blake2s.c in Sources */ = {isa = PBXBuildFile; fileRef = 5481C59429754E514430580E /* tzel_blake2s.c */; settings = {COMPILER_FLAGS = "-O3"; }; };
@@ -99,7 +94,6 @@
 		576C9A708EF77DB6B5CC4353 /* UniformResource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77BBFBE07CAD59BA0942AD58 /* UniformResource.swift */; };
 		57A60E498D042D8AF11CD26B /* ExportKeySheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADC69668A535E699142B2FC8 /* ExportKeySheet.swift */; };
 		58532C6573A1A3FB460EA85A /* AppStateStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD834C06F49658A295BADA09 /* AppStateStore.swift */; };
-		58CAE4BF9070B8F2E157DC2D /* StatefulAccount.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB9BB367FC1D3359E6152CFE /* StatefulAccount.swift */; };
 		5988FB98D3C29FB3B442328B /* WalletBackupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 507B55356D52C39CF790496A /* WalletBackupTests.swift */; };
 		5B59E3914CCAB9F3D6BB5E21 /* DeveloperSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08FB43B12028F0D54446D75E /* DeveloperSettings.swift */; };
 		5C49D00F22F141DB97843439 /* Keccak.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96A3BD623F0ED733BBC7B1FE /* Keccak.swift */; };
@@ -128,15 +122,11 @@
 		7B96FA319FEEBEDB31EDBAE1 /* TezosClientStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A237F56680C24625B031AEF /* TezosClientStoreTests.swift */; };
 		7C663503598E2D3E362D29E1 /* WalletViewModel+WalletConnect.swift in Sources */ = {isa = PBXBuildFile; fileRef = F739C61B8E89F0064B9D274B /* WalletViewModel+WalletConnect.swift */; };
 		7C90079CDB99B2DB05EEBE1F /* AuditRepairTests2.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57DC4188ACD1FC6FAAE20501 /* AuditRepairTests2.swift */; };
-		7CCE595970BA12DCD1969F08 /* KeyringSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CEAE3CFE73221B10BE8E93E /* KeyringSheet.swift */; };
 		7D1916A237F8E0214E0915DF /* AirGap.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9BF71F22E905A057186AD9F /* AirGap.swift */; };
 		7E50AA94FD93517E66818B1B /* TestHostIsolationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4339A580A4088A3D82710DAF /* TestHostIsolationTests.swift */; };
 		7F077A5907D72A9379B6A1AD /* DAppPairingLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E5E2324BFDBC6E3F5919159 /* DAppPairingLink.swift */; };
 		7FB4B3637493C41D11863896 /* BridgeWebSocket.swift in Sources */ = {isa = PBXBuildFile; fileRef = 718D4E65CF5FC042CF0317E6 /* BridgeWebSocket.swift */; };
 		81CDB500A3B90D1FB18635E6 /* WalletConnectTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 711CC55A2028C8C2E78FF20F /* WalletConnectTests.swift */; };
-		830BF1F19891212C04941AFC /* Keyring.swift in Sources */ = {isa = PBXBuildFile; fileRef = 271954F1D2B310C1170D6F16 /* Keyring.swift */; };
-		836753400981490587C3AD8A /* WalletViewModel+Keyring.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAE9A441753C5A83F6E34511 /* WalletViewModel+Keyring.swift */; };
-		86BF1F7600303A3693E106EE /* KeyringTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55897F212A8BB574A5506D99 /* KeyringTests.swift */; };
 		87EF0C514614D59FEC8B90B8 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = EC49F06EDD571F1736674E8F /* Sparkle */; };
 		883F4ADFF59858290E77FF20 /* CreateWalletSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = F999353F1C6082368B01FE9C /* CreateWalletSheet.swift */; };
 		887DB0322DE85C7FDA7634F3 /* UpdaterService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DE59C3B2980EB51F7EBA4CD /* UpdaterService.swift */; };
@@ -158,7 +148,6 @@
 		945A8B6A3D1933615DBBD5C5 /* PrivateFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DC50BA0743BD7F6C02007F2 /* PrivateFile.swift */; };
 		9515CEF511EC5DEA4872F494 /* FaucetSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC918EF9B0EDD54D21EB48C3 /* FaucetSheet.swift */; };
 		95F1191724EFC0F40EBE89C7 /* ShieldSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7665292051E3F0C81DFF8E57 /* ShieldSheet.swift */; };
-		975139717846CDD5C3337659 /* TzaAccountSheetPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 266CF2CCD726874687A53BB9 /* TzaAccountSheetPage.swift */; };
 		9803D0FE2D7A0F808A4F2DED /* LedgerSessions.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB2F8374A48C3D15B41A0E14 /* LedgerSessions.swift */; };
 		9891BF967B4AE747AC6DEBCF /* TezosDomainsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FDC0BA7147DF838014CACF0 /* TezosDomainsService.swift */; };
 		98CA8BD06801D00E1E259F42 /* ImageLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C368DB40E25AA303DD76D49 /* ImageLoader.swift */; };
@@ -191,7 +180,6 @@
 		BA4A28F4A717578E777DE7C4 /* 110 in Resources */ = {isa = PBXBuildFile; fileRef = 4F38402997E484C9777E90F1 /* 110 */; };
 		BB762E536DA58062274B723C /* TaquitoChainService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DEA4BC564C40603E442A7FA /* TaquitoChainService.swift */; };
 		BDFA98421807A07BCED1DAA8 /* TaquitoBridgeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 728CF120E10F18FF3D27E655 /* TaquitoBridgeTests.swift */; };
-		BE6D13CE1262AC39BADB82C5 /* UpgradeAccountTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33E75556EF308213F94BACBD /* UpgradeAccountTests.swift */; };
 		BEBA52C6B05825C81E3B0223 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = DC8A76F85DE0CC08F85782C0 /* Assets.xcassets */; };
 		BEF905CB4609C3B3263383A1 /* WalletViewModel+Shielded.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A3E1D404543B7D44AF9F490 /* WalletViewModel+Shielded.swift */; };
 		C09D68D63C60BAC7529DD300 /* SendSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 392C832007D3B6DE8AB37D22 /* SendSheet.swift */; };
@@ -207,7 +195,6 @@
 		C94B8B23BB3A0B92843414C5 /* AccountAvatarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B7EAC88691E2C2CC72CA41F /* AccountAvatarView.swift */; };
 		CAACE4F7F93B951CEBA5DC00 /* AddAddressSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BD932CF4FDC70FD16F70AD4 /* AddAddressSheet.swift */; };
 		CB80BBF7F6376C6654FF32D6 /* WalletBackup.swift in Sources */ = {isa = PBXBuildFile; fileRef = D55C4D86A1145ACAF063447D /* WalletBackup.swift */; };
-		CBACA7804923206DB091DBEF /* TzaAccountTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A3D4E7D98ECF105564D9DC3 /* TzaAccountTests.swift */; };
 		CC416E163124554D18F60393 /* ArtworkCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26E6EF6FD6D02265B7A44DA6 /* ArtworkCache.swift */; };
 		CCE991CE15CCAB79FA4E9CCB /* DownloadNFTsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AF5E68D2F1F4BE979566A3A /* DownloadNFTsSheet.swift */; };
 		CEA73B444F784FD76B29360A /* StakingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76F6224B138E3946294DCF2F /* StakingTests.swift */; };
@@ -223,7 +210,6 @@
 		D773B43372E1FBDED1176B97 /* DAppTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E46F73256A892AA7016BC04 /* DAppTests.swift */; };
 		D7D4D8587A077B2856D2DA3E /* ShieldedAddressSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5C9D3B9E3472F14CFB602CD /* ShieldedAddressSheet.swift */; };
 		DA2C5A39BF3418CE8A454389 /* RemoteSignerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70183AA74F914C483A7E83FE /* RemoteSignerTests.swift */; };
-		DAA068EAB208122767CE6095 /* WalletViewModel+Upgrade.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F05D55F7EE56A7DDBC2C02A /* WalletViewModel+Upgrade.swift */; };
 		DC0AF9C711D8A8C05F021FB5 /* DAppConnectionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = E70E02FF7663B97A85CBD8A8 /* DAppConnectionManager.swift */; };
 		DC590F952233EC9207BF20E7 /* StakingSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C948C8E89FF2FB57B5B39A5 /* StakingSheet.swift */; };
 		DD55FDBEC099D83C97895445 /* GovernanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D977091AD40A9EF61E257FD4 /* GovernanceTests.swift */; };
@@ -283,7 +269,6 @@
 		088C8CA0ACEDD480A9684481 /* SendTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SendTests.swift; sourceTree = "<group>"; };
 		08FB43B12028F0D54446D75E /* DeveloperSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeveloperSettings.swift; sourceTree = "<group>"; };
 		0B8A25CB62696FFB8F173814 /* JSONValue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JSONValue.swift; sourceTree = "<group>"; };
-		0CEAE3CFE73221B10BE8E93E /* KeyringSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyringSheet.swift; sourceTree = "<group>"; };
 		0FC5AEA37DB0C4CC4A507E78 /* Address.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Address.swift; sourceTree = "<group>"; };
 		0FDD61FE37E24016D53B9855 /* AirGapSigning.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AirGapSigning.swift; sourceTree = "<group>"; };
 		12061334BC624B52CD710148 /* TezClientStoreDirectoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TezClientStoreDirectoryTests.swift; sourceTree = "<group>"; };
@@ -303,12 +288,9 @@
 		201473B9B33FBAB2EAF7811B /* OctezConnectEndToEnd.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OctezConnectEndToEnd.swift; sourceTree = "<group>"; };
 		2455C033CF7D0514A4294C2E /* PassphraseCacheTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PassphraseCacheTests.swift; sourceTree = "<group>"; };
 		2480FCA7277757AFED969B9B /* EndpointPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EndpointPolicy.swift; sourceTree = "<group>"; };
-		2499EA54153255548FA337CF /* WalletViewModel+Tza.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WalletViewModel+Tza.swift"; sourceTree = "<group>"; };
 		25F210FF1A834DF6C3D693B1 /* ConsolidatedBalancesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsolidatedBalancesTests.swift; sourceTree = "<group>"; };
-		266CF2CCD726874687A53BB9 /* TzaAccountSheetPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TzaAccountSheetPage.swift; sourceTree = "<group>"; };
 		26E6EF6FD6D02265B7A44DA6 /* ArtworkCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtworkCache.swift; sourceTree = "<group>"; };
 		26EB7BB81FBD6E133CC3E8B2 /* TzKTService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TzKTService.swift; sourceTree = "<group>"; };
-		271954F1D2B310C1170D6F16 /* Keyring.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Keyring.swift; sourceTree = "<group>"; };
 		278776717D4BD5F05FF06B65 /* NFTGridView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NFTGridView.swift; sourceTree = "<group>"; };
 		27AAB541014E017BE4D36384 /* WalletViewModel+DAppPairing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WalletViewModel+DAppPairing.swift"; sourceTree = "<group>"; };
 		2A5BBFB074C40EFAD3D902C8 /* SendShieldedSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SendShieldedSheet.swift; sourceTree = "<group>"; };
@@ -316,11 +298,8 @@
 		2BFC096350A1E5116FAF29AA /* TransferTokenSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransferTokenSheet.swift; sourceTree = "<group>"; };
 		31DF1DB7E8B576A9A34CA12C /* AuditRepairTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuditRepairTests.swift; sourceTree = "<group>"; };
 		31E5FB64C56750FA8FF662CD /* Markua.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Markua.swift; sourceTree = "<group>"; };
-		33E75556EF308213F94BACBD /* UpgradeAccountTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpgradeAccountTests.swift; sourceTree = "<group>"; };
-		37A3B3F7C7684C4910A776AF /* TzaSetupSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TzaSetupSheet.swift; sourceTree = "<group>"; };
 		37D1A33134A80A7023ED60D8 /* ChainServiceTestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChainServiceTestSupport.swift; sourceTree = "<group>"; };
 		389A75014E3B2DEFD52F2274 /* Signet.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Signet.entitlements; sourceTree = "<group>"; };
-		38B8D224C2672CB37340334C /* TzaAccount.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TzaAccount.swift; sourceTree = "<group>"; };
 		392C832007D3B6DE8AB37D22 /* SendSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SendSheet.swift; sourceTree = "<group>"; };
 		3A237F56680C24625B031AEF /* TezosClientStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TezosClientStoreTests.swift; sourceTree = "<group>"; };
 		3AF5E68D2F1F4BE979566A3A /* DownloadNFTsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadNFTsSheet.swift; sourceTree = "<group>"; };
@@ -359,7 +338,6 @@
 		544161FC930E414B7F3E0D0B /* ShieldedWallet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShieldedWallet.swift; sourceTree = "<group>"; };
 		5481C59429754E514430580E /* tzel_blake2s.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = tzel_blake2s.c; sourceTree = "<group>"; };
 		553EFF8C5CBB6DD9AB7C48CE /* ImportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportTests.swift; sourceTree = "<group>"; };
-		55897F212A8BB574A5506D99 /* KeyringTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyringTests.swift; sourceTree = "<group>"; };
 		558CDF12CE81034B95FF02F4 /* SignetTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SignetTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		5669132EA4D561AD15D4B9CE /* ConfirmationWatcherTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfirmationWatcherTests.swift; sourceTree = "<group>"; };
 		57DC4188ACD1FC6FAAE20501 /* AuditRepairTests2.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuditRepairTests2.swift; sourceTree = "<group>"; };
@@ -379,7 +357,6 @@
 		68A977FC2E863E73A21EF39F /* SendViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SendViewModel.swift; sourceTree = "<group>"; };
 		68B7A436DA762212297F545D /* DomainReminders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DomainReminders.swift; sourceTree = "<group>"; };
 		6A04241607A50B6B10366EF0 /* DomainsTabTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DomainsTabTests.swift; sourceTree = "<group>"; };
-		6A3D4E7D98ECF105564D9DC3 /* TzaAccountTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TzaAccountTests.swift; sourceTree = "<group>"; };
 		6B5AB0D4CA449EBD13FE53D7 /* RefreshContextTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RefreshContextTests.swift; sourceTree = "<group>"; };
 		6DE66BABF3B38C10ECC20F5F /* MtPelerin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MtPelerin.swift; sourceTree = "<group>"; };
 		6E5C8A611C21731B24C6BE2F /* KeyImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyImporter.swift; sourceTree = "<group>"; };
@@ -405,7 +382,6 @@
 		7CFFCC07C40D3228BDBE387C /* BoundedHTTP.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoundedHTTP.swift; sourceTree = "<group>"; };
 		7D7E3944EC2E0534678CCBD8 /* Micheline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Micheline.swift; sourceTree = "<group>"; };
 		7DEE882D55E1D1094B727BE6 /* NFTOperationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NFTOperationTests.swift; sourceTree = "<group>"; };
-		7F05D55F7EE56A7DDBC2C02A /* WalletViewModel+Upgrade.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WalletViewModel+Upgrade.swift"; sourceTree = "<group>"; };
 		809437E1132C36D982D2418B /* AvatarTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AvatarTests.swift; sourceTree = "<group>"; };
 		80E99E461133439B04A22C8A /* Signet.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Signet.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		822144910E1FB03FD7D270CA /* QRCodeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRCodeTests.swift; sourceTree = "<group>"; };
@@ -435,7 +411,6 @@
 		9B7EAC88691E2C2CC72CA41F /* AccountAvatarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountAvatarView.swift; sourceTree = "<group>"; };
 		9B85C43802035F011273672C /* LedgerHID.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerHID.swift; sourceTree = "<group>"; };
 		9BB43BB3B884C40E4BF7D28D /* TezosTransaction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TezosTransaction.swift; sourceTree = "<group>"; };
-		9C9D9A2E06FB1975C370786C /* ConsensusKeyProofSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsensusKeyProofSheet.swift; sourceTree = "<group>"; };
 		9D92E408AA735F5B85CE3C3D /* RemoteSigner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteSigner.swift; sourceTree = "<group>"; };
 		9DE59C3B2980EB51F7EBA4CD /* UpdaterService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdaterService.swift; sourceTree = "<group>"; };
 		9FA311716161FC9F3CDA4E11 /* WalletLockMeasurementTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalletLockMeasurementTests.swift; sourceTree = "<group>"; };
@@ -472,7 +447,6 @@
 		C873C484CD5E60B911D12D11 /* EVMCallTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EVMCallTests.swift; sourceTree = "<group>"; };
 		CAA4DCC1C0CAF33159BE4D59 /* AddressTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddressTests.swift; sourceTree = "<group>"; };
 		CB2F8374A48C3D15B41A0E14 /* LedgerSessions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerSessions.swift; sourceTree = "<group>"; };
-		CB9BB367FC1D3359E6152CFE /* StatefulAccount.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatefulAccount.swift; sourceTree = "<group>"; };
 		CC4C9564242D0121528FCBA7 /* BridgeSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BridgeSheet.swift; sourceTree = "<group>"; };
 		CD834C06F49658A295BADA09 /* AppStateStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStateStore.swift; sourceTree = "<group>"; };
 		D03CB66A944449D61F196B99 /* MultisigService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultisigService.swift; sourceTree = "<group>"; };
@@ -488,8 +462,6 @@
 		D9392B4A12AA3464ADEA9C2A /* PasswordField.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasswordField.swift; sourceTree = "<group>"; };
 		D9682C459E924F07DEF53FC3 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		D977091AD40A9EF61E257FD4 /* GovernanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GovernanceTests.swift; sourceTree = "<group>"; };
-		DAE9A441753C5A83F6E34511 /* WalletViewModel+Keyring.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WalletViewModel+Keyring.swift"; sourceTree = "<group>"; };
-		DB40C28EF20E28E3691C8F06 /* UpgradeAccountSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpgradeAccountSheet.swift; sourceTree = "<group>"; };
 		DC36C1C5F715582D49417430 /* TokenTransferTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TokenTransferTests.swift; sourceTree = "<group>"; };
 		DC8A76F85DE0CC08F85782C0 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		DE044A8A1BE46F91615E4E3C /* NFTDownloader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NFTDownloader.swift; sourceTree = "<group>"; };
@@ -561,7 +533,6 @@
 				47DEB85641DED691823EF5B1 /* ChainSidePicker.swift */,
 				BD1B6A6DC8AFF2F3D709B277 /* ConnectLedgerSheet.swift */,
 				E8E763930B8502438A8A7E54 /* ConnectRemoteSignerSheet.swift */,
-				9C9D9A2E06FB1975C370786C /* ConsensusKeyProofSheet.swift */,
 				D88E3C67501524EFC2417151 /* CreateMultisigSheet.swift */,
 				F999353F1C6082368B01FE9C /* CreateWalletSheet.swift */,
 				9B7333B6F53BDA303AE19D83 /* DAppRequestSheet.swift */,
@@ -577,7 +548,6 @@
 				47FE2BC2AF8F71DD92C4A9BF /* GettingStartedView.swift */,
 				3ED923E5AE3EE96BE5D624FB /* GovernanceSheet.swift */,
 				9A35A11B252F5C76BBC15290 /* ImportAccountSheet.swift */,
-				0CEAE3CFE73221B10BE8E93E /* KeyringSheet.swift */,
 				1D0FBD7900ADEBC132288CA8 /* MoveAssetsSheet.swift */,
 				F13F6EF9356E3F5DA0AA03F5 /* NetworkBadgeMenu.swift */,
 				444085BD9DAB3B58F5D40A9E /* NetworkSettingsControls.swift */,
@@ -606,10 +576,7 @@
 				2AE14F055F056CF294DCFA48 /* TransferDomainSheet.swift */,
 				F2277C3A0121B9095EB1B35C /* TransferNFTSheet.swift */,
 				2BFC096350A1E5116FAF29AA /* TransferTokenSheet.swift */,
-				266CF2CCD726874687A53BB9 /* TzaAccountSheetPage.swift */,
-				37A3B3F7C7684C4910A776AF /* TzaSetupSheet.swift */,
 				9AECB242F13564C4E0715C4D /* UnshieldSheet.swift */,
-				DB40C28EF20E28E3691C8F06 /* UpgradeAccountSheet.swift */,
 				8A4EF5B60E27CFC80A4A1A81 /* WalletConnectSheets.swift */,
 				E66B745B7CB13559CE63D231 /* WalletHeaderView.swift */,
 				075C70E256C22BF792C133B6 /* WalletHomeView.swift */,
@@ -643,7 +610,6 @@
 				B465C437CF7BD55110A64D77 /* EVMCall.swift */,
 				42FFEDDCB3BE24F2E5C54DE0 /* Governance.swift */,
 				954497D4B4D19FB45CC12B96 /* KeyMaterial.swift */,
-				271954F1D2B310C1170D6F16 /* Keyring.swift */,
 				BE63980D21D8BB51234CA56F /* Layer2Branding.swift */,
 				3C28E33024C38536C06397DB /* LedgerKey.swift */,
 				31E5FB64C56750FA8FF662CD /* Markua.swift */,
@@ -654,12 +620,10 @@
 				742E462B0EE7E626BA39CC58 /* QRPayload.swift */,
 				9D92E408AA735F5B85CE3C3D /* RemoteSigner.swift */,
 				7CC270D9AC39835A78941A29 /* Staking.swift */,
-				CB9BB367FC1D3359E6152CFE /* StatefulAccount.swift */,
 				4AD2923CC5C89DA1FF23B263 /* TezBalance.swift */,
 				9BB43BB3B884C40E4BF7D28D /* TezosTransaction.swift */,
 				0112E6B83F48D5B43089E13D /* TokenTransfer.swift */,
 				059BEFFF9819257E3E6DE356 /* Transfer.swift */,
-				38B8D224C2672CB37340334C /* TzaAccount.swift */,
 				77BBFBE07CAD59BA0942AD58 /* UniformResource.swift */,
 				B83A465432E9E915B374F22E /* Wallet.swift */,
 				A1B0D2E50A89ECBD90B07C19 /* WalletConnect.swift */,
@@ -713,7 +677,6 @@
 				553EFF8C5CBB6DD9AB7C48CE /* ImportTests.swift */,
 				73AC1D8BDD38FBB6CE11BEF5 /* KeccakTests.swift */,
 				E1810F9AF003509FECD05CD5 /* KeyGeneratorTests.swift */,
-				55897F212A8BB574A5506D99 /* KeyringTests.swift */,
 				FD8D5F2AB063170BE7762A25 /* Layer2BrandingTests.swift */,
 				41A0D0255843FAE3AF79D460 /* LedgerTests.swift */,
 				59BE6FB05DF0E663E5CC8E0E /* LiveTestTraits.swift */,
@@ -748,9 +711,7 @@
 				1A8C3F27FDBA04A985D8BCA3 /* TokenTests.swift */,
 				DC36C1C5F715582D49417430 /* TokenTransferTests.swift */,
 				79F498AB6E54AD10BF1747A6 /* TransactionTests.swift */,
-				6A3D4E7D98ECF105564D9DC3 /* TzaAccountTests.swift */,
 				F26282403DA6CD7776E43372 /* UpdaterTests.swift */,
-				33E75556EF308213F94BACBD /* UpgradeAccountTests.swift */,
 				507B55356D52C39CF790496A /* WalletBackupTests.swift */,
 				711CC55A2028C8C2E78FF20F /* WalletConnectTests.swift */,
 				9FA311716161FC9F3CDA4E11 /* WalletLockMeasurementTests.swift */,
@@ -857,13 +818,10 @@
 				B5E264E393D7C759C2774CF1 /* WalletViewModel.swift */,
 				27AAB541014E017BE4D36384 /* WalletViewModel+DAppPairing.swift */,
 				EDA703181376C3F34F32E32C /* WalletViewModel+Domains.swift */,
-				DAE9A441753C5A83F6E34511 /* WalletViewModel+Keyring.swift */,
 				01914B49C96EFC525318E249 /* WalletViewModel+MoveAssets.swift */,
 				7C629669D474B803E4D3919C /* WalletViewModel+RemoteSigner.swift */,
 				5A3E1D404543B7D44AF9F490 /* WalletViewModel+Shielded.swift */,
 				4777F9D1F12C1509F05D92BB /* WalletViewModel+Tokens.swift */,
-				2499EA54153255548FA337CF /* WalletViewModel+Tza.swift */,
-				7F05D55F7EE56A7DDBC2C02A /* WalletViewModel+Upgrade.swift */,
 				F739C61B8E89F0064B9D274B /* WalletViewModel+WalletConnect.swift */,
 			);
 			path = ViewModels;
@@ -1034,7 +992,6 @@
 				EF95FCA913AF57192E117231 /* ChainSidePicker.swift in Sources */,
 				F4970ED629FA44B5C14F4F16 /* ConnectLedgerSheet.swift in Sources */,
 				698D8720056DB0F7D085F2A8 /* ConnectRemoteSignerSheet.swift in Sources */,
-				3D53B2B4880938A05FCEE2D5 /* ConsensusKeyProofSheet.swift in Sources */,
 				2D5D776B43B99FBC7D9DC68E /* CreateMultisigSheet.swift in Sources */,
 				883F4ADFF59858290E77FF20 /* CreateWalletSheet.swift in Sources */,
 				DC0AF9C711D8A8C05F021FB5 /* DAppConnectionManager.swift in Sources */,
@@ -1071,8 +1028,6 @@
 				549E4EA4DCDCD46B1447352D /* KeyGenerator.swift in Sources */,
 				297795808F6473E66D33DC6E /* KeyImporter.swift in Sources */,
 				90193F86F97E3A6EFCF5D397 /* KeyMaterial.swift in Sources */,
-				830BF1F19891212C04941AFC /* Keyring.swift in Sources */,
-				7CCE595970BA12DCD1969F08 /* KeyringSheet.swift in Sources */,
 				746A0D09287B93905E49DF1E /* Layer2Branding.swift in Sources */,
 				B3ACE292159C9962F4C1E185 /* LedgerHID.swift in Sources */,
 				A7EAFA11BB89D10581112187 /* LedgerKey.swift in Sources */,
@@ -1127,7 +1082,6 @@
 				C0B1728E1DC77C41A2360C37 /* SignetApp.swift in Sources */,
 				6D72B36ED768416E56BD2AE0 /* Staking.swift in Sources */,
 				DC590F952233EC9207BF20E7 /* StakingSheet.swift in Sources */,
-				58CAE4BF9070B8F2E157DC2D /* StatefulAccount.swift in Sources */,
 				43974418BF2EE224E97E1C91 /* SubmitMultisigSheet.swift in Sources */,
 				D1E697F33E916872C42393AF /* TaquitoBridge.swift in Sources */,
 				BB762E536DA58062274B723C /* TaquitoChainService.swift in Sources */,
@@ -1144,13 +1098,9 @@
 				E00C1D36FA26AB318459B871 /* TransferNFTSheet.swift in Sources */,
 				D3F37A23CC524419D22E090E /* TransferTokenSheet.swift in Sources */,
 				07EF5A22F9510DA8E3633808 /* TzKTService.swift in Sources */,
-				19F380187BCBB680FE8201A1 /* TzaAccount.swift in Sources */,
-				975139717846CDD5C3337659 /* TzaAccountSheetPage.swift in Sources */,
-				2A1FCB4F50FD3B899366C919 /* TzaSetupSheet.swift in Sources */,
 				576C9A708EF77DB6B5CC4353 /* UniformResource.swift in Sources */,
 				08CCFB1467F8E3B1DB2040BA /* UnshieldSheet.swift in Sources */,
 				887DB0322DE85C7FDA7634F3 /* UpdaterService.swift in Sources */,
-				0AE039314A81EBB02E1ED3F8 /* UpgradeAccountSheet.swift in Sources */,
 				9384F5734C7FA30F1AAAF719 /* Wallet.swift in Sources */,
 				CB80BBF7F6376C6654FF32D6 /* WalletBackup.swift in Sources */,
 				01C902AF3A20127E2B511C86 /* WalletConnect.swift in Sources */,
@@ -1162,13 +1112,10 @@
 				D1119DFB6539DFF9B599B0CA /* WalletStore.swift in Sources */,
 				D2844A53D8A046FFABD79128 /* WalletViewModel+DAppPairing.swift in Sources */,
 				14D59050B120D0DE900C0B08 /* WalletViewModel+Domains.swift in Sources */,
-				836753400981490587C3AD8A /* WalletViewModel+Keyring.swift in Sources */,
 				3991D21A09AF02E8BDB34B66 /* WalletViewModel+MoveAssets.swift in Sources */,
 				E268E7065A4B0ED0CA903D9F /* WalletViewModel+RemoteSigner.swift in Sources */,
 				BEF905CB4609C3B3263383A1 /* WalletViewModel+Shielded.swift in Sources */,
 				A5B6B1D8F3AA6C7C14317516 /* WalletViewModel+Tokens.swift in Sources */,
-				1F56D267588D4344EC5312C2 /* WalletViewModel+Tza.swift in Sources */,
-				DAA068EAB208122767CE6095 /* WalletViewModel+Upgrade.swift in Sources */,
 				7C663503598E2D3E362D29E1 /* WalletViewModel+WalletConnect.swift in Sources */,
 				085B233AC77880DCA51C819A /* WalletViewModel.swift in Sources */,
 				4143A93F3B3D1453AA18D64D /* XMSSAuthTree.swift in Sources */,
@@ -1214,7 +1161,6 @@
 				6D5DD41FA174C1D5D5195EDB /* ImportTests.swift in Sources */,
 				176A2025E26E5BB0DDB5FEDB /* KeccakTests.swift in Sources */,
 				6FCF292C5B26254F635D7CF8 /* KeyGeneratorTests.swift in Sources */,
-				86BF1F7600303A3693E106EE /* KeyringTests.swift in Sources */,
 				E78CAA6A3DAF9048F5B41A3F /* Layer2BrandingTests.swift in Sources */,
 				557958E2DA023D11DAECD05E /* LedgerTests.swift in Sources */,
 				B596AE3B5A3C8D5D11BAAD84 /* LiveTestTraits.swift in Sources */,
@@ -1249,9 +1195,7 @@
 				E9B824ED46A889B73CC8485C /* TokenTests.swift in Sources */,
 				88B06B36F2DBB8AF16101CEC /* TokenTransferTests.swift in Sources */,
 				19F92B5854FE30FF0AC11B4D /* TransactionTests.swift in Sources */,
-				CBACA7804923206DB091DBEF /* TzaAccountTests.swift in Sources */,
 				399E2A6E42D313311E3C3B0B /* UpdaterTests.swift in Sources */,
-				BE6D13CE1262AC39BADB82C5 /* UpgradeAccountTests.swift in Sources */,
 				5988FB98D3C29FB3B442328B /* WalletBackupTests.swift in Sources */,
 				81CDB500A3B90D1FB18635E6 /* WalletConnectTests.swift in Sources */,
 				6A22F2F98B16A73EDE913B76 /* WalletLockMeasurementTests.swift in Sources */,

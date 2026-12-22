@@ -7,7 +7,6 @@
 
 import "./polyfills.js";
 import { TezosToolkit } from "@tezos-x/octez.js";
-import { StatefulAccountSigner } from "@tezos-x/octez.js";
 import { validateAddress, ValidationResult } from "@tezos-x/octez.js-utils";
 
 const toolkits = new Map();
@@ -52,7 +51,6 @@ import { b58Encode, getPkhfromPk, PrefixV2, verifySignature as taquitoVerifySign
 import { secp256k1 } from "@noble/curves/secp256k1";
 import { bls12_381 } from "@noble/curves/bls12-381";
 import { ml_dsa44 } from "@noble/post-quantum/ml-dsa.js";
-import { slh_dsa_sha2_128s } from "@noble/post-quantum/slh-dsa.js";
 
 /** tz address for a base58 public key (edpk, sppk, p2pk, BLpk). */
 export function addressFromPublicKey(publicKey) {
@@ -85,14 +83,6 @@ export async function generateKeyPair(scheme) {
       secretKey = b58Encode(payload, PrefixV2.MLDSA44SecretKey);
       break;
     }
-    case "slhdsa": {
-      // An SLH-DSA-SHA2-128s key (protocol Vienna's rescue keys): Octez's SLsk payload is the
-      // 64-byte FIPS 205 secret key, whose last 32 bytes are the public key (SLpk); its address
-      // is a tz6 key hash, which holds no tez of its own.
-      const { secretKey: sk } = slh_dsa_sha2_128s.keygen(crypto.getRandomValues(new Uint8Array(48)));
-      secretKey = b58Encode(sk, PrefixV2.SLHDSASecretKey);
-      break;
-    }
     default:
       throw new Error(`generateKeyPair: ${scheme} is generated natively in Swift, not in the bridge`);
   }
@@ -122,7 +112,7 @@ import { wordlist as englishWordlist } from "@scure/bip39/wordlists/english.js";
 export async function inspectSecretKey(secretKey, passphrase) {
   const key = String(secretKey || "").trim();
   if (!key) throw new Error("Paste a secret key.");
-  const encrypted = ["edesk", "spesk", "p2esk", "BLesk", "mdesk", "SLesk"].some((p) => key.startsWith(p));
+  const encrypted = ["edesk", "spesk", "p2esk", "BLesk", "mdesk"].some((p) => key.startsWith(p));
   if (encrypted && !passphrase) return { encrypted: true, needsPassphrase: true };
   const signer = new InMemorySigner(key, passphrase || undefined);
   const [publicKey, address] = await Promise.all([signer.publicKey(), signer.publicKeyHash()]);
@@ -264,7 +254,6 @@ const ENCRYPTED_PREFIX_FOR = {
   [PrefixV2.P256SecretKey]: PrefixV2.P256EncryptedSecretKey,
   [PrefixV2.BLS12_381SecretKey]: PrefixV2.BLS12_381EncryptedSecretKey,
   [PrefixV2.MLDSA44SecretKey]: PrefixV2.MLDSA44EncryptedSecretKey,
-  [PrefixV2.SLHDSASecretKey]: PrefixV2.SLHDSAEncryptedSecretKey,
 };
 
 /** Encrypts a clear-text base58 secret key (edsk seed, spsk, p2sk, BLsk) with `passphrase`. */
@@ -294,7 +283,6 @@ export {
 import { signerFor, readOnlySigner } from "./signers.js";
 export { ledgerDevices, ledgerAppVersion, ledgerGetAddress } from "./ledger.js";
 export { michelsonRoutingData, estimateEtherlinkDeposit, sendEtherlinkDeposit, estimateEtherlinkLink, sendEtherlinkLink, estimateEtherlinkWithdrawal, sendEtherlinkWithdrawal, ETHERLINK_GATEWAY, evmCallParams, estimateEvmCall, sendEvmCall } from "./bridge.js";
-export { UPGRADER, accountUpgradeState, upgradeParams, upgradeStatement, signAccountUpgrade, estimateAccountUpgrade, sendAccountUpgrade } from "./upgrade.js";
 export { tokenTransferParams, estimateTokenTransfer, sendTokenTransfer, BURN_ADDRESS, MAX_TOKENS_PER_TRANSFER } from "./tokens.js";
 export { governanceParams, estimateEtherlinkGovernance, sendEtherlinkGovernance, etherlinkVotingRights, getEtherlinkGovernanceState, periodAt, votersFrom, deriveState } from "./etherlink-governance.js";
 
@@ -548,9 +536,6 @@ export async function estimateRawOperation(rpcUrl, source, publicKey, contentsJs
 export async function sendRawOperation(rpcUrl, signerSpec, contentsJson, limitsJson) {
   const limits = parseLimits(limitsJson);
   const signer = await signerFor(signerSpec);
-  // These operations were priced for a plain signature: a key of a stateful account's keyring
-  // (a named-key signature) is not offered here yet.
-  if (signer instanceof StatefulAccountSigner) throw new Error("Only Send and keyring changes can be signed with another key of a stateful account's keyring yet");
   const [source, publicKey] = await Promise.all([signer.publicKeyHash(), signer.publicKey()]);
   const chainID = await assertNoPending(rpcUrl, source);
   const { rpc, branch, contents, forged, protocol, feeMutez } = await prepareRaw(rpcUrl, source, publicKey, JSON.parse(contentsJson));
@@ -604,5 +589,3 @@ export async function waitForRawOperation(rpcUrl, hash, maxBlocks = 12) {
 // ---- Consensus and companion key proofs (Vienna) ------------------------------------------------
 
 export { consensusKeyProof, consensusKeyProofRule, checkConsensusKeyProof, verifyConsensusKeyProof } from "./consensuskey.js";
-export { namedCallParams, keyringProofMessage, checkKeyringProof, keyringProof, estimateNamedTransaction, sendNamedTransaction } from "./keyring.js";
-export { tzaAddress, initTzaParams, estimateInitTza, sendInitTza } from "./tza.js";

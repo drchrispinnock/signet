@@ -25,9 +25,8 @@ struct TaquitoChainService: ChainService {
             }
             return balance
         }
-        // Taquito rejects tz5/tz6 addresses, so ask the node directly for those, and for tza
-        // accounts (protocol Vienna).
-        if address.isTza || address.scheme.map({ !$0.isSupported }) == true {
+        // Taquito rejects tz5/tz6 addresses, so ask the node directly for those.
+        if let scheme = address.scheme, !scheme.isSupported {
             return try await directTezBalance(for: address)
         }
         let result = try await bridge.call("getTezBalances", [network.rpcURL.absoluteString, address.value])
@@ -52,8 +51,7 @@ struct TaquitoChainService: ChainService {
             throw ChainError.accountNotOnChain(address)
         }
         async let spendable = rpcMutez("spendable", for: address)
-        // A tza account that never staked answers `null`.
-        async let staked = rpcMutez("staked_balance", for: address, nullIsZero: true)
+        async let staked = rpcMutez("staked_balance", for: address)
         async let frozen = rpcMutez("unstaked_frozen_balance", for: address)
         async let finalizable = rpcMutez("unstaked_finalizable_balance", for: address)
         guard let balance = TezBalance(mutezSpendable: try await spendable, staked: try await staked,
@@ -63,19 +61,19 @@ struct TaquitoChainService: ChainService {
     }
 
     /// `GET /chains/main/blocks/head/context/contracts/<pkh>/<field>` → `"<mutez>"`.
-    private func rpcMutez(_ field: String, for address: Address, nullIsZero: Bool = false) async throws -> String {
-        try await rpcMutez(field, for: address, at: network.rpcURL, nullIsZero: nullIsZero)
+    private func rpcMutez(_ field: String, for address: Address) async throws -> String {
+        try await rpcMutez(field, for: address, at: network.rpcURL)
     }
 
-    private func rpcMutez(_ field: String, for address: Address, at node: URL, nullIsZero: Bool = false) async throws -> String {
+    private func rpcMutez(_ field: String, for address: Address, at node: URL) async throws -> String {
         let url = node.appendingPathComponent("chains/main/blocks/head/context/contracts/\(address.value)/\(field)")
         let reply = try await BoundedHTTP.data(for: URLRequest(url: url), session: session, limit: Self.smallReplyBytes)
         guard reply.isSuccess else {
             throw RPCError(status: reply.status, field: field, address: address, body: String(data: reply.data, encoding: .utf8) ?? "")
         }
-        let value = try JSONSerialization.jsonObject(with: reply.data, options: [.fragmentsAllowed])
-        if nullIsZero, value is NSNull { return "0" }
-        guard let text = value as? String else { throw URLError(.cannotParseResponse) }
+        guard let text = try JSONSerialization.jsonObject(with: reply.data, options: [.fragmentsAllowed]) as? String else {
+            throw URLError(.cannotParseResponse)
+        }
         return text
     }
 
@@ -449,110 +447,6 @@ struct TaquitoChainService: ChainService {
         let r = try await TaquitoBridge.BridgeError.typed { try await bridge.call("verifyConsensusKeyProof", [network.rpcURL.absoluteString, delegate.value, publicKey, proof]) }
         if r["valid"]?.boolValue == true { return .valid }
         return r["wellFormed"]?.boolValue == false ? .malformed : .wrong
-    }
-
-    // MARK: Stateful accounts (protocol Vienna)
-
-    func accountUpgradeState(for address: Address) async throws -> AccountUpgradeState {
-        try await verifyChain()
-        let r = try await TaquitoBridge.BridgeError.typed { try await bridge.call("accountUpgradeState", [network.rpcURL.absoluteString, address.value]) }
-        return try Self.accountUpgradeState(from: r)
-    }
-
-    static func accountUpgradeState(from r: JSONValue) throws -> AccountUpgradeState {
-        guard let chainID = r["chainId"]?.stringValue else { throw UpgradeError.unexpectedReply(String(describing: r)) }
-        let upgrader = r["upgrader"]?.stringValue.map(Address.init)
-        let hash = r["authenticatorHash"]?.stringValue
-        if let hash, hash.count != 64 || !hash.allSatisfy(\.isHexDigit) { throw UpgradeError.unexpectedReply("authenticator hash \(hash)") }
-        var keyring: [KeyringKey]?
-        if case .array(let items)? = r["keyring"] {
-            keyring = try items.map { item in
-                guard let name = item["name"]?.stringValue, let key = item["publicKey"]?.stringValue else { throw UpgradeError.unexpectedReply(String(describing: item)) }
-                return KeyringKey(name: name, publicKey: key)
-            }
-        }
-        return AccountUpgradeState(upgrader: upgrader, chainID: chainID, authenticatorHash: hash, keyring: keyring)
-    }
-
-    func signAccountUpgrade(account: SigningKey, rescue: SigningKey) async throws -> AccountUpgrade {
-        try await verifyChain()
-        let r = try await signing { try await bridge.sign("signAccountUpgrade", [network.rpcURL.absoluteString, account.bridgeSpec, rescue.bridgeSpec]) }
-        guard let chainID = r["chainId"]?.stringValue, let address = r["account"]?.stringValue, let key = r["rescuePublicKey"]?.stringValue,
-              let proof = r["rescueProof"]?.stringValue, let ack = r["consent"]?.stringValue, let statement = r["statement"]?.stringValue
-        else { throw UpgradeError.unexpectedReply(String(describing: r)) }
-        return AccountUpgrade(chainID: chainID, account: Address(address), rescuePublicKey: key, rescueProof: proof, acknowledgment: ack, statement: statement)
-    }
-
-    func estimateAccountUpgrade(from wallet: Wallet, upgrade: AccountUpgrade) async throws -> TransferEstimate {
-        guard upgrade.account == wallet.address else { throw WalletViewModel.WalletError.contextChanged }
-        let publicKey = try Self.publicKeyArgument(for: wallet)
-        try await verifyChain()
-        let result = try await TaquitoBridge.BridgeError.typed {
-            try await bridge.call("estimateAccountUpgrade", [network.rpcURL.absoluteString, wallet.address.value, publicKey, upgrade.rescuePublicKey, upgrade.rescueProof, upgrade.acknowledgment], timeout: 120)
-        }
-        return try Self.estimate(from: result)
-    }
-
-    func sendAccountUpgrade(from wallet: Wallet, signer: SigningKey, upgrade: AccountUpgrade, limits: OperationLimits) async throws -> SentOperation {
-        guard upgrade.account == wallet.address else { throw WalletViewModel.WalletError.contextChanged }
-        try await verifyChain()
-        let result = try await signing {
-            try await bridge.sign("sendAccountUpgrade", [network.rpcURL.absoluteString, signer.bridgeSpec, upgrade.rescuePublicKey, upgrade.rescueProof, upgrade.acknowledgment, limits.json])
-        }
-        guard let sent = SentOperation(result) else { throw UpgradeError.unexpectedReply(String(describing: result)) }
-        return sent
-    }
-
-    func keyringProof(by signer: SigningKey, for account: Address) async throws -> String {
-        try await verifyChain()
-        let r = try await signing { try await bridge.sign("keyringProof", [network.rpcURL.absoluteString, signer.bridgeSpec, account.value]) }
-        guard let proof = r["proof"]?.stringValue else { throw UpgradeError.unexpectedReply(String(describing: r)) }
-        return proof
-    }
-
-    func estimateNamedCall(_ call: NamedCall, from source: Address, keyName: String, signingPublicKey: String) async throws -> TransferEstimate {
-        try await verifyChain()
-        let result = try await TaquitoBridge.BridgeError.typed {
-            try await bridge.call("estimateNamedTransaction", [network.rpcURL.absoluteString, source.value, signingPublicKey, keyName, call.json], timeout: 120)
-        }
-        return try Self.estimate(from: result)
-    }
-
-    func sendNamedCall(_ call: NamedCall, from source: Address, keyName: String, signer: SigningKey, limits: OperationLimits) async throws -> SentOperation {
-        guard case .stateful(_, let account, let name) = signer, account == source, name == keyName else { throw KeyringError.cannotSign }
-        try await verifyChain()
-        let result = try await signing {
-            try await bridge.sign("sendNamedTransaction", [network.rpcURL.absoluteString, signer.bridgeSpec, source.value, keyName, call.json, limits.json])
-        }
-        guard let sent = SentOperation(result) else { throw UpgradeError.unexpectedReply(String(describing: result)) }
-        return sent
-    }
-
-    func tzaAddress(keys: [KeyringKey], salt: String) async throws -> Address {
-        let r = try await TaquitoBridge.BridgeError.typed { try await bridge.call("tzaAddress", [TzaAccount.keysJSON(keys), salt]) }
-        guard let value = r.stringValue, Address(value).isTza, Address(value).isValidAccount else { throw UpgradeError.unexpectedReply(String(describing: r)) }
-        return Address(value)
-    }
-
-    func estimateInitTza(_ account: TzaAccount, keys: [ProvenKey], signingPublicKey: String) async throws -> TokenTransferEstimate {
-        try await verifyChain()
-        let result = try await TaquitoBridge.BridgeError.typed {
-            try await bridge.call("estimateInitTza", [network.rpcURL.absoluteString, signingPublicKey, account.address.value, TzaAccount.keysJSON(keys), account.salt], timeout: 120)
-        }
-        guard let fee = Mutez.toTez(result["feeMutez"]?.stringValue), let burn = Mutez.toTez(result["burnMutez"]?.stringValue),
-              let limits = BatchLimits(result["limits"]), limits.operations.count == 1
-        else { throw TaquitoBridge.BridgeError.javaScript("unexpected estimate payload: \(String(describing: result))") }
-        return TokenTransferEstimate(fee: fee, burn: burn, limits: limits)
-    }
-
-    func sendInitTza(_ account: TzaAccount, keys: [ProvenKey], signer: SigningKey, limits: BatchLimits) async throws -> SentOperation {
-        guard case .stateful(_, let source, _) = signer, source == account.address, limits.operations.count == 1 else { throw KeyringError.cannotSign }
-        try await verifyChain()
-        let result = try await signing {
-            try await bridge.sign("sendInitTza", [network.rpcURL.absoluteString, signer.bridgeSpec, account.address.value, TzaAccount.keysJSON(keys), account.salt, limits.json])
-        }
-        guard let sent = SentOperation(result) else { throw UpgradeError.unexpectedReply(String(describing: result)) }
-        return sent
     }
 
     /// Fungible tokens from TzKT. Indexer trouble is logged and shown as an empty list.

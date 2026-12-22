@@ -233,7 +233,7 @@ struct EtherlinkGovernanceView: View {
                     HStack(spacing: 6) { ProgressView().controlSize(.small); Text("Estimating…").foregroundStyle(.secondary) }
                 }
             }
-            if let wallet = wallet.map(model.walletThatSigns), wallet.keyKind == .encrypted { PasswordField(model: model, wallet: wallet, text: $passphrase) }
+            if let wallet, wallet.keyKind == .encrypted { PasswordField(model: model, wallet: wallet, text: $passphrase) }
             if signsOnLedger { Text("Your Ledger will show this operation for approval.").font(.callout).foregroundStyle(.secondary) }
         }
         .formStyle(.grouped).scrollDisabled(true)

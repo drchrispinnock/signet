@@ -94,16 +94,7 @@ final class SendViewModel {
     var amountText = ""
     /// Password for an encrypted sender key; asked for on the confirm step.
     var passphrase = ""
-    var needsPassphrase: Bool { signingWallet(sender).keyKind == .encrypted && rememberedPassphraseExpiry(sender) == nil }
-    /// The wallet entry whose key signs for the sender (on layer 1, a stateful account's chosen
-    /// keyring key: `WalletViewModel.walletThatSigns`), so the password asked for is that key's.
-    var signingWallet: @MainActor (Wallet) -> Wallet = { $0 }
-    /// The sender as estimates present it (`WalletViewModel.estimating`): on layer 1, a stateful
-    /// account signed by another key of its keyring carries that key, so the node prices its
-    /// named-key signature.
-    var estimatingWallet: @MainActor (Wallet) -> Wallet = { $0 }
-    /// The name of the keyring key that signs by name for the sender, when one does (layer 1).
-    var signingKeyName: @MainActor (Wallet) -> String? = { _ in nil }
+    var needsPassphrase: Bool { sender.keyKind == .encrypted && rememberedPassphraseExpiry(sender) == nil }
     /// Until when a password is remembered for an account (Settings > Passwords), if it is;
     /// the model's answer.
     var rememberedPassphraseExpiry: @MainActor (Wallet) -> Date? = { _ in nil }
@@ -318,7 +309,7 @@ final class SendViewModel {
     /// used once here, with the password for an encrypted key, which the compose step then asks for.
     private func estimateTransfer(to destination: Address, amount: Decimal) async throws -> TransferEstimate {
         do {
-            return try await chain.estimateTransfer(from: estimatingWallet(sender), to: destination, amount: amount)
+            return try await chain.estimateTransfer(from: sender, to: destination, amount: amount)
         } catch ChainError.proofOfPossessionRequired {
             guard let proofProvider else { throw ChainError.proofOfPossessionRequired }
             if needsPassphrase, passphrase.isEmpty {

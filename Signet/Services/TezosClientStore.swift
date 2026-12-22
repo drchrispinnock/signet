@@ -117,8 +117,7 @@ struct TezosClientStore: WalletStore {
         // hold tz addresses (it refuses to read the file otherwise), so Signet keeps them apart
         // on disk too and joins them here.
         let taken = Set(accounts.map(\.alias))
-        // A tza account is there too, as octez-client keeps it: it signs with its keyring.
-        let contracts = Self.contracts(from: contractRows).filter { !taken.contains($0.alias) }.map { Wallet(alias: $0.alias, address: $0.address, keyKind: $0.address.isTza ? .keyring : .none) }
+        let contracts = Self.contracts(from: contractRows).filter { !taken.contains($0.alias) }.map { Wallet(alias: $0.alias, address: $0.address, keyKind: .none) }
         return accounts + contracts
     }
 
@@ -173,8 +172,7 @@ struct TezosClientStore: WalletStore {
 
     func addWatchOnly(_ wallet: Wallet) throws {
         // A KT1 belongs in `contracts`: octez-client refuses to read `public_key_hashs` if one is in there.
-        // A tza address is kept in `contracts` too, as octez-client keeps one.
-        if wallet.address.isContract || wallet.address.isTza {
+        if wallet.address.isContract {
             try addContract(MultisigContract(alias: wallet.alias, address: wallet.address))
             return
         }

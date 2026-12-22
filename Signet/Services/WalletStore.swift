@@ -70,7 +70,7 @@ final class InMemoryWalletStore: WalletStore, @unchecked Sendable {
 
     /// Accounts first, then named contracts as watch-only entries, like `TezosClientStore.load()`.
     private func allWallets() -> [Wallet] {
-        wallets + contracts.map { Wallet(alias: $0.alias, address: $0.address, keyKind: $0.address.isTza ? .keyring : .none) }
+        wallets + contracts.map { Wallet(alias: $0.alias, address: $0.address, keyKind: .none) }
     }
 
     private func aliasTaken(_ alias: String) -> Bool {
@@ -88,8 +88,7 @@ final class InMemoryWalletStore: WalletStore, @unchecked Sendable {
     }
 
     func addWatchOnly(_ wallet: Wallet) throws {
-        // A tza address is kept in `contracts` too, as octez-client keeps one.
-        if wallet.address.isContract || wallet.address.isTza {
+        if wallet.address.isContract {
             try addContract(MultisigContract(alias: wallet.alias, address: wallet.address))
             return
         }

@@ -258,7 +258,7 @@ struct BakingSheet: View {
     }
     private var proofAvailable: Bool {
         guard proofNeeded else { return true }
-        if let w = provingWallet { return !model.needsOwnPassphrase(for: w) || !keyPassphrase.isEmpty }
+        if let w = provingWallet { return !model.needsPassphrase(for: w) || !keyPassphrase.isEmpty }
         return !WalletViewModel.pastedToken(pastedProof).isEmpty
     }
 
@@ -335,7 +335,7 @@ struct BakingSheet: View {
             default: EmptyView()
             }
             if let estimate { LabeledContent("Fee", value: AssetBalance.format(estimate.fee, symbol: "tz")) } else { LabeledContent("Fee") { ProgressView().controlSize(.small) } }
-            if let wallet = wallet.map(model.walletThatSigns), wallet.keyKind == .encrypted { PasswordField(model: model, wallet: wallet, text: $passphrase) }
+            if let wallet, wallet.keyKind == .encrypted { PasswordField(model: model, wallet: wallet, text: $passphrase) }
             if signsOnLedger { Text("Your Ledger will show this operation for approval.").font(.callout).foregroundStyle(.secondary) }
         }
         .formStyle(.grouped).scrollDisabled(true)
@@ -379,7 +379,7 @@ struct BakingSheet: View {
             var proof: String?
             if proofNeeded {
                 if let keyWallet = provingWallet {
-                    let password = model.needsOwnPassphrase(for: keyWallet) ? keyPassphrase : nil
+                    let password = model.needsPassphrase(for: keyWallet) ? keyPassphrase : nil
                     proof = everyKeyProves
                         ? try await model.consensusKeyProof(by: keyWallet, passphrase: password)
                         : try await model.proofOfPossession(for: keyWallet, passphrase: password)

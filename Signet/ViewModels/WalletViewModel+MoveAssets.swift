@@ -169,7 +169,7 @@ extension WalletViewModel {
                 guard operationContext(for: plan.source) == plan.context, isListed(plan.source), isListed(plan.destination) else { throw WalletError.contextChanged }
                 guard batch.request.isValid, batch.request.to == plan.destination.address,
                       batch.estimate.limits.operations.count == batch.request.operationCount else { throw ChainError.invalidTokenTransfer }
-                guard let signer = try signingKey(for: plan.source, passphrase: passphrase, layer: layer.layer) else { throw SendViewModel.SendError.noSecretKey }
+                guard let signer = try signingKey(for: plan.source, passphrase: passphrase) else { throw SendViewModel.SendError.noSecretKey }
                 let sent = try await layer.chain.sendTokenTransfer(batch.request, from: plan.source, signer: signer, limits: batch.estimate.limits)
                 let level: Int
                 do {
@@ -228,17 +228,15 @@ extension WalletViewModel {
             TokenTransferRequest(to: destination, transfers: chunks[index], tezMutez: tez, records: index == 0 ? records : [])
         }
 
-        // On layer 1 priced for the key that signs (a stateful account's keyring key).
-        let payer = layer == 1 ? estimating(source) : source
         var batches: [MoveAssetsPlan.Batch] = []
         for index in chunks.indices.dropLast() {
             let request = request(index)
-            batches.append(.init(request: request, estimate: try await chain.estimateTokenTransfer(request, from: payer)))
+            batches.append(.init(request: request, estimate: try await chain.estimateTokenTransfer(request, from: source)))
         }
         let lastIndex = chunks.count - 1
         var tez: Decimal = 0
         if spendableMutez > 0 {
-            let priced = try await chain.estimateTokenTransfer(request(lastIndex, tez: "1"), from: payer)
+            let priced = try await chain.estimateTokenTransfer(request(lastIndex, tez: "1"), from: source)
             let cost = batches.reduce(Decimal(0)) { $0 + $1.estimate.total } + priced.total
             let amount = spendableMutez - (Int64(Mutez.fromTez(cost)) ?? .max)
             if amount > 0 {
@@ -248,7 +246,7 @@ extension WalletViewModel {
         }
         if tez == 0, !chunks[lastIndex].isEmpty || (lastIndex == 0 && !records.isEmpty) {
             let request = request(lastIndex)
-            batches.append(.init(request: request, estimate: try await chain.estimateTokenTransfer(request, from: payer)))
+            batches.append(.init(request: request, estimate: try await chain.estimateTokenTransfer(request, from: source)))
         }
         guard !batches.isEmpty else { return nil }
         let plan = MoveAssetsPlan.Layer(layer: layer, name: name, network: network, chain: chain, balance: spendable, tez: tez, nfts: movable, leftBehind: leftBehind,

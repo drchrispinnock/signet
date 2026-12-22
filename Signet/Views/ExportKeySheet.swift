@@ -13,15 +13,8 @@ struct ExportKeySheet: View {
     @State private var copied: String?
     @State private var isWorking = false
     @State private var errorMessage: String?
-    /// The key to export: the selected account's, unless another is given (a rescue key).
-    private let exporting: Wallet?
 
-    init(model: WalletViewModel, wallet: Wallet? = nil) {
-        self.model = model
-        self.exporting = wallet
-    }
-
-    private var wallet: Wallet? { exporting ?? model.selectedWallet }
+    private var wallet: Wallet? { model.selectedWallet }
     private var needsPassphrase: Bool { wallet?.keyKind == .encrypted }
     /// The printable sheet for the key now on show.
     private var recoverySheet: RecoverySheet? {
@@ -131,8 +124,7 @@ struct ExportKeySheet: View {
         Task {
             defer { isWorking = false }
             do {
-                guard let wallet else { return }
-                exported = try await model.exportSecretKey(of: wallet, passphrase: needsPassphrase ? passphrase : nil)
+                exported = try await model.exportSecretKey(passphrase: needsPassphrase ? passphrase : nil)
                 passphrase = ""
             } catch {
                 errorMessage = error.localizedDescription

@@ -147,7 +147,7 @@ struct ShieldSheet: View {
                 .font(.callout).foregroundStyle(.secondary)
             Text("The shielded spending key is a separate random key kept unencrypted in the wallet directory and its backups, even when this account's own key has a password. The proof of each shield, unshield and transfer is made by the proving service, which sees that transaction's private details.")
                 .font(.callout).foregroundStyle(.secondary)
-            if let wallet = wallet.map(model.walletThatSigns), wallet.keyKind == .encrypted { PasswordField(model: model, wallet: wallet, text: $passphrase) }
+            if let wallet, wallet.keyKind == .encrypted { PasswordField(model: model, wallet: wallet, text: $passphrase) }
             if !model.canShield {
                 Text("Shielding needs Shielded Transactions on for this network and an account Signet can sign for.").font(.callout).foregroundStyle(.orange)
             } else if !tokenIsSet {

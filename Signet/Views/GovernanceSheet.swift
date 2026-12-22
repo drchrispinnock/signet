@@ -243,7 +243,7 @@ struct TezosGovernanceView: View {
                 LabeledContent("Ballot", value: vote.title)
             }
             LabeledContent("Fee", value: "None (voting operations are free)")
-            if let wallet = wallet.map(model.walletThatSigns), wallet.keyKind == .encrypted { PasswordField(model: model, wallet: wallet, text: $passphrase) }
+            if let wallet, wallet.keyKind == .encrypted { PasswordField(model: model, wallet: wallet, text: $passphrase) }
             if signsOnLedger { Text("Your Ledger will show this operation for approval.").font(.callout).foregroundStyle(.secondary) }
         }
         .formStyle(.grouped).scrollDisabled(true)

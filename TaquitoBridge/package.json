@@ -9,7 +9,7 @@
     "test:dapp-prepared": "node test/dapp-prepared.cjs",
     "test:dapp-identity": "node test/dapp-identity.cjs",
     "test:dapp-disconnect": "node test/dapp-disconnect.cjs",
-    "test": "npm run test:dapp-prepared && npm run test:dapp-identity && npm run test:dapp-disconnect && npm run test:approved-limits && npm run test:audit-boundaries && npm run test:bridge && npm run test:etherlink-governance && npm run test:tokens && npm run test:consensus-key && npm run test:signing-exports && npm run test:confirmation && npm run test:pending-recovery && npm run test:read-only-signer && npm run test:airgap && npm run test:remote-signer && npm run test:tzel && npm run test:tzel-shield && npm run test:tzel-unshield && npm run test:tzel-transfer && npm run test:walletconnect && npm run test:upgrade && npm run test:keyring && npm run test:tza",
+    "test": "npm run test:dapp-prepared && npm run test:dapp-identity && npm run test:dapp-disconnect && npm run test:approved-limits && npm run test:audit-boundaries && npm run test:bridge && npm run test:etherlink-governance && npm run test:tokens && npm run test:consensus-key && npm run test:signing-exports && npm run test:confirmation && npm run test:pending-recovery && npm run test:read-only-signer && npm run test:airgap && npm run test:remote-signer && npm run test:tzel && npm run test:tzel-shield && npm run test:tzel-unshield && npm run test:tzel-transfer && npm run test:walletconnect",
     "test:bridge": "node test/bridge.cjs",
     "test:etherlink-governance": "node test/etherlink-governance.cjs",
     "test:tokens": "node test/tokens.cjs",
@@ -26,10 +26,7 @@
     "test:airgap": "node test/airgap.cjs",
     "test:remote-signer": "node test/remote-signer.cjs",
     "test:walletconnect": "node test/walletconnect.cjs",
-    "test:consensus-key": "node test/consensus-key.cjs",
-    "test:upgrade": "node test/upgrade.cjs",
-    "test:keyring": "node test/keyring.cjs",
-    "test:tza": "node test/tza.cjs"
+    "test:consensus-key": "node test/consensus-key.cjs"
   },
   "devDependencies": {
     "acorn": "8.19.0",
@@ -44,27 +41,15 @@
     "@scure/bip39": "^2.4.0",
     "@stablelib/nacl": "^1.0.4",
     "@tezos-x/octez.connect-wallet": "^5.0.5",
-    "@tezos-x/octez.js": "file:vendor/octez.js/tezos-x-octez.js-26.0.0.tgz",
-    "@tezos-x/octez.js-ledger-signer": "file:vendor/octez.js/tezos-x-octez.js-ledger-signer-26.0.0.tgz",
-    "@tezos-x/octez.js-local-forging": "file:vendor/octez.js/tezos-x-octez.js-local-forging-26.0.0.tgz",
-    "@tezos-x/octez.js-michel-codec": "file:vendor/octez.js/tezos-x-octez.js-michel-codec-26.0.0.tgz",
-    "@tezos-x/octez.js-rpc": "file:vendor/octez.js/tezos-x-octez.js-rpc-26.0.0.tgz",
-    "@tezos-x/octez.js-signer": "file:vendor/octez.js/tezos-x-octez.js-signer-26.0.0.tgz",
-    "@tezos-x/octez.js-utils": "file:vendor/octez.js/tezos-x-octez.js-utils-26.0.0.tgz",
+    "@tezos-x/octez.js": "25.1.0-rc.2",
+    "@tezos-x/octez.js-ledger-signer": "25.1.0-rc.2",
+    "@tezos-x/octez.js-local-forging": "25.1.0-rc.2",
+    "@tezos-x/octez.js-michel-codec": "25.1.0-rc.2",
+    "@tezos-x/octez.js-rpc": "25.1.0-rc.2",
+    "@tezos-x/octez.js-signer": "25.1.0-rc.2",
+    "@tezos-x/octez.js-utils": "25.1.0-rc.2",
     "bs58check": "^3.0.1",
     "buffer": "^6.0.3",
     "events": "^3.3.0"
-  },
-  "overrides": {
-    "@tezos-x/octez.js-utils": "file:vendor/octez.js/tezos-x-octez.js-utils-26.0.0.tgz",
-    "@tezos-x/octez.js-core": "file:vendor/octez.js/tezos-x-octez.js-core-26.0.0.tgz",
-    "@tezos-x/octez.js-rpc": "file:vendor/octez.js/tezos-x-octez.js-rpc-26.0.0.tgz",
-    "@tezos-x/octez.js-michel-codec": "file:vendor/octez.js/tezos-x-octez.js-michel-codec-26.0.0.tgz",
-    "@tezos-x/octez.js-michelson-encoder": "file:vendor/octez.js/tezos-x-octez.js-michelson-encoder-26.0.0.tgz",
-    "@tezos-x/octez.js-local-forging": "file:vendor/octez.js/tezos-x-octez.js-local-forging-26.0.0.tgz",
-    "@tezos-x/octez.js-signer": "file:vendor/octez.js/tezos-x-octez.js-signer-26.0.0.tgz",
-    "@tezos-x/octez.js-http-utils": "file:vendor/octez.js/tezos-x-octez.js-http-utils-26.0.0.tgz",
-    "@tezos-x/octez.js": "file:vendor/octez.js/tezos-x-octez.js-26.0.0.tgz",
-    "@tezos-x/octez.js-ledger-signer": "file:vendor/octez.js/tezos-x-octez.js-ledger-signer-26.0.0.tgz"
   }
 }
