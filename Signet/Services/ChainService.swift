@@ -49,34 +49,6 @@ protocol ChainService: Sendable {
     /// malformed one is not (the node would refuse to read the request at all).
     func verifyConsensusKeyProof(_ proof: String, publicKey: String, delegate: Address) async throws -> ConsensusKeyProofCheck
 
-    // Stateful accounts (protocol Vienna).
-    /// Whether the node's protocol has stateful accounts, its chain, and `address`'s keyring.
-    func accountUpgradeState(for address: Address) async throws -> AccountUpgradeState
-    /// The rescue key's proof of possession and the account's acknowledgment, made and checked
-    /// for the node's chain (a signing call: `account` and `rescue` carry secrets or devices).
-    func signAccountUpgrade(account: SigningKey, rescue: SigningKey) async throws -> AccountUpgrade
-    /// The upgrader call from `wallet` (the node checks both signatures in simulation).
-    func estimateAccountUpgrade(from wallet: Wallet, upgrade: AccountUpgrade) async throws -> TransferEstimate
-    /// Signs and injects the upgrade with exactly the approved `limits` (S14).
-    func sendAccountUpgrade(from wallet: Wallet, signer: SigningKey, upgrade: AccountUpgrade, limits: OperationLimits) async throws -> SentOperation
-    /// The proof, made by the key `signer` holds (one Signet holds itself), that the key may
-    /// enter `account`'s keyring on this chain; checked before it is returned.
-    func keyringProof(by signer: SigningKey, for account: Address) async throws -> String
-    /// Fee and limits for `call` from the stateful account `source`, signed by its key `keyName`
-    /// (whose public key is `signingPublicKey`).
-    func estimateNamedCall(_ call: NamedCall, from source: Address, keyName: String, signingPublicKey: String) async throws -> TransferEstimate
-    /// Signs `call` with the key `keyName` (`signer`, a `.stateful` key) and sends it with the
-    /// approved limits (S14).
-    func sendNamedCall(_ call: NamedCall, from source: Address, keyName: String, signer: SigningKey, limits: OperationLimits) async throws -> SentOperation
-    /// The tza address `keys` (names and public keys, in order) and `salt` commit to.
-    func tzaAddress(keys: [KeyringKey], salt: String) async throws -> Address
-    /// Fee, burn and limits for creating `account` (funded) with `keys`, signed by its key whose
-    /// public key is `signingPublicKey`.
-    func estimateInitTza(_ account: TzaAccount, keys: [ProvenKey], signingPublicKey: String) async throws -> TokenTransferEstimate
-    /// Creates `account`, signed by `signer` (a `.stateful` key of its keyring), with exactly the
-    /// approved limits (S14).
-    func sendInitTza(_ account: TzaAccount, keys: [ProvenKey], signer: SigningKey, limits: BatchLimits) async throws -> SentOperation
-
     // Etherlink bridge (0.9.1): a layer 1 deposit to the wallet's own account on the rollup.
     func estimateEtherlinkDeposit(from wallet: Wallet, amount: Decimal) async throws -> TransferEstimate
     /// Signs and injects the deposit with exactly the approved `limits` (S14).
@@ -178,16 +150,6 @@ struct Portfolio: Equatable, Sendable {
 
 extension ChainService {
     func tezosDomains(for address: Address) async throws -> [TezosDomain]? { nil }
-    func accountUpgradeState(for address: Address) async throws -> AccountUpgradeState { throw UpgradeError.notAvailable }
-    func signAccountUpgrade(account: SigningKey, rescue: SigningKey) async throws -> AccountUpgrade { throw UpgradeError.notAvailable }
-    func estimateAccountUpgrade(from wallet: Wallet, upgrade: AccountUpgrade) async throws -> TransferEstimate { throw UpgradeError.notAvailable }
-    func sendAccountUpgrade(from wallet: Wallet, signer: SigningKey, upgrade: AccountUpgrade, limits: OperationLimits) async throws -> SentOperation { throw UpgradeError.notAvailable }
-    func keyringProof(by signer: SigningKey, for account: Address) async throws -> String { throw UpgradeError.notAvailable }
-    func estimateNamedCall(_ call: NamedCall, from source: Address, keyName: String, signingPublicKey: String) async throws -> TransferEstimate { throw UpgradeError.notAvailable }
-    func sendNamedCall(_ call: NamedCall, from source: Address, keyName: String, signer: SigningKey, limits: OperationLimits) async throws -> SentOperation { throw UpgradeError.notAvailable }
-    func tzaAddress(keys: [KeyringKey], salt: String) async throws -> Address { throw TzaError.notAvailable }
-    func estimateInitTza(_ account: TzaAccount, keys: [ProvenKey], signingPublicKey: String) async throws -> TokenTransferEstimate { throw TzaError.notAvailable }
-    func sendInitTza(_ account: TzaAccount, keys: [ProvenKey], signer: SigningKey, limits: BatchLimits) async throws -> SentOperation { throw TzaError.notAvailable }
     func estimateEtherlinkWithdrawal(from wallet: Wallet, amount: Decimal) async throws -> TransferEstimate { throw ChainError.notALayer2Service }
     func sendEtherlinkWithdrawal(from wallet: Wallet, signer: SigningKey, amount: Decimal, limits: OperationLimits) async throws -> SentOperation { throw ChainError.notALayer2Service }
     func estimateEVMCall(from wallet: Wallet, call: EVMCall) async throws -> TransferEstimate { throw ChainError.notALayer2Service }

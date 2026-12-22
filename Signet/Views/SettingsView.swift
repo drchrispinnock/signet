@@ -137,7 +137,6 @@ struct SettingsView: View {
     @AppStorage(Layer2Branding.key) private var layer2Branding: Layer2Branding = .etherlink
     @AppStorage(ConsolidatedBalances.key) private var consolidatedBalances = false
     @AppStorage(ShowEVMAddress.key) private var showEVMAddress = false
-    @AppStorage(TzaVisibility.key) private var tzaOnOwnNetworkOnly = true
     @AppStorage(LayerMarks.key) private var layerMarks: LayerMarks = .logos
 
     /// Features being tried out; each says what it changes.
@@ -173,13 +172,6 @@ struct SettingsView: View {
             Text(showEVMAddress
                  ? "Under the account's Tezos address, the header shows its address on \(Brand.l2)'s EVM side, once the account is linked there (Receive › EVM)."
                  : "The header shows the account's Tezos address only.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-            Toggle("Only show stateful accounts on their own network", isOn: $tzaOnOwnNetworkOnly)
-                .onChange(of: tzaOnOwnNetworkOnly) { model.tzaVisibilityRevision += 1; Task { await model.checkMemberKeys() } }
-            Text(tzaOnOwnNetworkOnly
-                 ? "A tza account and its keyring exist only on the network they were made on, so the account list leaves them out everywhere else. A key of one stays listed on a network where it holds tez or has revealed its key, since it is in use there as an account of its own. Upgraded tz1 to tz4 accounts are always listed."
-                 : "Stateful accounts and the keys of their keyrings are listed on every network, even where they do not exist.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
         } header: {

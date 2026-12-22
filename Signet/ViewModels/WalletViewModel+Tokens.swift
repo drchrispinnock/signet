@@ -49,7 +49,7 @@ extension WalletViewModel {
         guard let wallet = selectedWallet, let context = bridgeContext else { throw WalletError.emptyAlias }
         guard canTransferTokens(on: layer), let chain = tokenChain(on: layer) else { throw SendViewModel.SendError.noSecretKey }
         guard request.isValid, layer == 1 || request.to.isUsableOnEtherlink else { throw ChainError.invalidTokenTransfer }
-        let estimate = try await chain.estimateTokenTransfer(request, from: layer == 1 ? estimating(wallet) : wallet)
+        let estimate = try await chain.estimateTokenTransfer(request, from: wallet)
         // The account, network, node or directory may have changed while the node was asked.
         guard bridgeContext == context else { throw WalletError.contextChanged }
         return TokenTransferApproval(estimate: estimate, request: request, layer: layer, context: context)
@@ -64,7 +64,7 @@ extension WalletViewModel {
         guard approved.request == request, approved.layer == layer, approved.context == bridgeContext else { throw WalletError.contextChanged }
         guard canTransferTokens(on: layer), let chain = tokenChain(on: layer) else { throw SendViewModel.SendError.noSecretKey }
         guard request.isValid, layer == 1 || request.to.isUsableOnEtherlink else { throw ChainError.invalidTokenTransfer }
-        guard let signer = try signingKey(for: wallet, passphrase: passphrase, layer: layer) else { throw SendViewModel.SendError.noSecretKey }
+        guard let signer = try signingKey(for: wallet, passphrase: passphrase) else { throw SendViewModel.SendError.noSecretKey }
         let sent = try await chain.sendTokenTransfer(request, from: wallet, signer: signer, limits: approved.estimate.limits)
         let level: Int
         do {

@@ -83,7 +83,7 @@ extension WalletViewModel {
         guard let call = request.call else { throw ChainError.notALayer2Service }
         let (wallet, chain) = try context(for: request)
         guard let limits = estimate.limits else { throw SendViewModel.SendError.notEstimated }
-        guard let signer = try signingKey(for: wallet, passphrase: passphrase, layer: 2) else { throw SendViewModel.SendError.noSecretKey }
+        guard let signer = try signingKey(for: wallet, passphrase: passphrase) else { throw SendViewModel.SendError.noSecretKey }
         let service = chainService(for: chain.network)
         if let previous = try await service.pendingOperation(for: wallet.address) {
             _ = try await service.waitForConfirmation(of: previous.hash)
@@ -116,7 +116,7 @@ extension WalletViewModel {
         let (wallet, chain) = try context(for: request)
         guard wallet.keyKind.signsMessages else { throw WalletConnectError.cannotSignMessages(wallet.alias) }
         let digest = try walletConnectDigest(request)
-        guard let signer = try signingKey(for: wallet, passphrase: passphrase, layer: 2) else { throw SendViewModel.SendError.noSecretKey }
+        guard let signer = try signingKey(for: wallet, passphrase: passphrase) else { throw SendViewModel.SendError.noSecretKey }
         let signed = try await chainService(for: chain.network).signPayload(signer: signer, payloadHex: digest.hexString)
         var hasCode = true
         if let node = chain.network.l2EVMRPCURL { hasCode = try await evmCodeReader(node, request.alias) != "0x" }

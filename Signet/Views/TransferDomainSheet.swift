@@ -103,7 +103,7 @@ struct TransferDomainSheet: View {
                     else { ProgressView().controlSize(.small) }
                 }
             }
-            if let wallet = wallet.map(model.walletThatSigns), wallet.keyKind == .encrypted { PasswordField(model: model, wallet: wallet, text: $passphrase) }
+            if let wallet, wallet.keyKind == .encrypted { PasswordField(model: model, wallet: wallet, text: $passphrase) }
         }
         .formStyle(.grouped)
         .scrollDisabled(true)

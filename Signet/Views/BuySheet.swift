@@ -29,7 +29,7 @@ struct BuySheet: View {
 
     private var wallet: Wallet? { model.selectedWallet }
     private var canSign: Bool { wallet?.keyKind.signsMessages == true }
-    private var needsPassphrase: Bool { model.needsOwnPassphrase(for: wallet) }
+    private var needsPassphrase: Bool { model.needsPassphrase(for: wallet) }
     private var signsOnLedger: Bool { wallet?.keyKind == .ledger }
 
     var body: some View {

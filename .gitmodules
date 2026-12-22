@@ -1,0 +1,4 @@
+[submodule "TaquitoBridge"]
+	path = TaquitoBridge
+	url = https://github.com/drchrispinnock/signet-bridge.git
+	branch = main

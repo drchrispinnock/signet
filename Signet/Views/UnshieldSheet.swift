@@ -169,7 +169,7 @@ struct UnshieldSheet: View {
                         if execution?.withdrawal.id == status.id, let execution, executing == nil {
                             HStack(spacing: 8) {
                                 Text("Tezos fee \(AssetBalance.format(execution.estimate.fee, symbol: "tz"))").font(.caption)
-                                if let wallet = wallet.map(model.walletThatSigns), wallet.keyKind == .encrypted { PasswordField(model: model, wallet: wallet, text: $executionPassphrase).frame(width: 260) }
+                                if let wallet, wallet.keyKind == .encrypted { PasswordField(model: model, wallet: wallet, text: $executionPassphrase).frame(width: 260) }
                                 Button("Confirm") { Task { await execute(execution) } }
                                     .controlSize(.small).buttonStyle(.borderedProminent)
                                     .disabled(needsPassphrase && executionPassphrase.isEmpty)

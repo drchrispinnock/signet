@@ -46,9 +46,6 @@ struct WalletHomeView: View {
         .sheet(isPresented: $model.isPresentingExportKey) {
             ExportKeySheet(model: model)
         }
-        .sheet(isPresented: $model.isPresentingConsensusKeyProof) {
-            ConsensusKeyProofSheet(model: model)
-        }
         .sheet(isPresented: $model.isPresentingProofOfPossession) {
             ProofOfPossessionSheet(model: model)
         }
@@ -94,9 +91,6 @@ struct WalletHomeView: View {
         .sheet(isPresented: $model.isPresentingShieldedAddress) { ShieldedAddressSheet(model: model) }
         .sheet(isPresented: $model.isPresentingNetworks) { NetworksSheet(model: model) }
         .sheet(isPresented: $model.isPresentingShieldSettings) { ShieldSettingsSheet(model: model) }
-        .sheet(isPresented: $model.isPresentingUpgrade) { UpgradeAccountSheet(model: model) }
-        .sheet(isPresented: $model.isPresentingKeyring) { KeyringSheet(model: model) }
-        .sheet(isPresented: $model.isPresentingTzaSetup) { TzaSetupSheet(model: model) }
         .sheet(isPresented: $model.isPresentingCreateMultisig) { CreateMultisigSheet(model: model) }
         .sheet(isPresented: $model.isPresentingAddMultisig) { AddMultisigSheet(model: model) }
         .sheet(isPresented: $model.isPresentingSignMultisig, onDismiss: { model.signMultisigPreset = nil }) { SignMultisigSheet(model: model) }
@@ -151,7 +145,6 @@ struct WalletHomeView: View {
                 if !model.expiringDomains.isEmpty, !model.expiringDomainsDismissed {
                     ExpiringDomainsNotice(model: model)
                 }
-                if model.selectedTzaNeedsSetup { TzaSetupNotice(model: model) }
                 ActionButtonsView(model: model)
                 if model.accountNotOnChain {
                     AccountNotOnChainView(model: model, wallet: wallet)
