@@ -188,6 +188,7 @@
 		C1520149D8096C061FFD673F /* AddressBookTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83072D0DF452B9C3626CC42E /* AddressBookTests.swift */; };
 		C257244EDCE03ED2A3659C37 /* MtPelerin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DE66BABF3B38C10ECC20F5F /* MtPelerin.swift */; };
 		C2C63637CCB7D1D88FE2A266 /* NFTDownloader.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE044A8A1BE46F91615E4E3C /* NFTDownloader.swift */; };
+		C35B4D42BA83BCDE7E0C7EF6 /* taquito-bridge.js in Resources */ = {isa = PBXBuildFile; fileRef = 9D60E8565543AF13DF4B28E7 /* taquito-bridge.js */; };
 		C3AEE7B758748C0997C2FFDD /* Base58.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8F7142388FBD9770414F6F0 /* Base58.swift */; };
 		C4D72615EE6CDE9929FCAEA6 /* Transfer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 059BEFFF9819257E3E6DE356 /* Transfer.swift */; };
 		C554628F4F7B7E5337626F3B /* BuyWebViewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17A5D3A61994CA0F42AB7C64 /* BuyWebViewTests.swift */; };
@@ -233,7 +234,6 @@
 		EAEF01D7B57BA984CCB2B996 /* TokenListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FC9EC06EA2E130C77234325 /* TokenListView.swift */; };
 		EF95FCA913AF57192E117231 /* ChainSidePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47DEB85641DED691823EF5B1 /* ChainSidePicker.swift */; };
 		EFDB94E16FD6390A50E7CBE2 /* JSONValue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B8A25CB62696FFB8F173814 /* JSONValue.swift */; };
-		F0231794744CC54F6F39B989 /* taquito-bridge.js in Resources */ = {isa = PBXBuildFile; fileRef = FC442CD0DFDAD1EAF81FE3B8 /* taquito-bridge.js */; };
 		F26C76D739108A6AA2B3ACC9 /* ReceiveSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 525C79C726F273E9E3375452 /* ReceiveSheet.swift */; };
 		F4970ED629FA44B5C14F4F16 /* ConnectLedgerSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD1B6A6DC8AFF2F3D709B277 /* ConnectLedgerSheet.swift */; };
 		F614927644B7CC3F991BFF2F /* DomainReminderService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D062D03500558C6967CDE5F7 /* DomainReminderService.swift */; };
@@ -411,6 +411,7 @@
 		9B7EAC88691E2C2CC72CA41F /* AccountAvatarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountAvatarView.swift; sourceTree = "<group>"; };
 		9B85C43802035F011273672C /* LedgerHID.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerHID.swift; sourceTree = "<group>"; };
 		9BB43BB3B884C40E4BF7D28D /* TezosTransaction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TezosTransaction.swift; sourceTree = "<group>"; };
+		9D60E8565543AF13DF4B28E7 /* taquito-bridge.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "taquito-bridge.js"; sourceTree = "<group>"; };
 		9D92E408AA735F5B85CE3C3D /* RemoteSigner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteSigner.swift; sourceTree = "<group>"; };
 		9DE59C3B2980EB51F7EBA4CD /* UpdaterService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdaterService.swift; sourceTree = "<group>"; };
 		9FA311716161FC9F3CDA4E11 /* WalletLockMeasurementTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalletLockMeasurementTests.swift; sourceTree = "<group>"; };
@@ -495,7 +496,6 @@
 		FA67AEB7C1F32578A7CBF62E /* ActivityTabsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityTabsView.swift; sourceTree = "<group>"; };
 		FA95731473478FCC05A4B800 /* ConsensusKeyProofTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsensusKeyProofTests.swift; sourceTree = "<group>"; };
 		FB238C502C752F4198363525 /* ActionButtonsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActionButtonsView.swift; sourceTree = "<group>"; };
-		FC442CD0DFDAD1EAF81FE3B8 /* taquito-bridge.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "taquito-bridge.js"; sourceTree = "<group>"; };
 		FC918EF9B0EDD54D21EB48C3 /* FaucetSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FaucetSheet.swift; sourceTree = "<group>"; };
 		FD76C823B36485828A3E50A5 /* NodeMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NodeMonitor.swift; sourceTree = "<group>"; };
 		FD8D5F2AB063170BE7762A25 /* Layer2BrandingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Layer2BrandingTests.swift; sourceTree = "<group>"; };
@@ -636,8 +636,17 @@
 			children = (
 				BA857D8DBB8898C281739BD6 /* Signet */,
 				50021F037ECE27D2FB40FF16 /* SignetTests */,
+				44BD1D66819F0505CACDE40B /* TaquitoBridge */,
 				F2367709A2DDF62BDA536E06 /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		44BD1D66819F0505CACDE40B /* TaquitoBridge */ = {
+			isa = PBXGroup;
+			children = (
+				9BFD7C081BD17845A1101EAE /* dist */,
+			);
+			path = TaquitoBridge;
 			sourceTree = "<group>";
 		};
 		50021F037ECE27D2FB40FF16 /* SignetTests */ = {
@@ -724,11 +733,18 @@
 			children = (
 				DC8A76F85DE0CC08F85782C0 /* Assets.xcassets */,
 				C3A48078F3336DCF0514ED8D /* Credits.rtf */,
-				FC442CD0DFDAD1EAF81FE3B8 /* taquito-bridge.js */,
 				1215AD142745D76B5C97441C /* tzel-shadownet-producer.json */,
 				167B41F49C7F3363AEC16F8D /* GettingStarted */,
 			);
 			path = Resources;
+			sourceTree = "<group>";
+		};
+		9BFD7C081BD17845A1101EAE /* dist */ = {
+			isa = PBXGroup;
+			children = (
+				9D60E8565543AF13DF4B28E7 /* taquito-bridge.js */,
+			);
+			path = dist;
 			sourceTree = "<group>";
 		};
 		BA857D8DBB8898C281739BD6 /* Signet */ = {
@@ -928,7 +944,7 @@
 				2850CA4BE4DA5518E768360B /* 120 in Resources */,
 				BEBA52C6B05825C81E3B0223 /* Assets.xcassets in Resources */,
 				FCD773F3D301A0DD69BD99EC /* Credits.rtf in Resources */,
-				F0231794744CC54F6F39B989 /* taquito-bridge.js in Resources */,
+				C35B4D42BA83BCDE7E0C7EF6 /* taquito-bridge.js in Resources */,
 				9D02BBA44BF0655F9D191FC8 /* tzel-shadownet-producer.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

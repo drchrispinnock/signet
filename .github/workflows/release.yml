@@ -18,8 +18,9 @@ concurrency:
 #
 # Fail closed (S25): the release is created as a draft, so `releases/latest` never points at a
 # release whose build failed or whose assets are incomplete; it is published only after the zip
-# and the appcast are both attached. The committed bridge bundle must match a clean rebuild from
-# the lockfile, and the offline bridge regression must pass, before anything is archived.
+# and the appcast are both attached. The bridge (the signet-bridge submodule) must be a tagged
+# release whose committed bundle matches a clean rebuild from its lockfile, and its offline
+# regressions must pass, before anything is archived.
 on:
   push:
     tags: ["v*"]
@@ -41,6 +42,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
         with:
           fetch-depth: 0  # build number = commit count
+          submodules: true  # TaquitoBridge is signet-bridge
 
       - name: Require the update signing key
         run: |
@@ -95,15 +97,22 @@ jobs:
             --password "$NOTARY_PASSWORD"
           echo "NOTARY_PROFILE=signet-notary" >> "$GITHUB_ENV"
 
-      - name: Check the committed bridge bundle and run its offline regressions
-        # The shipped taquito-bridge.js must be exactly what the lockfile builds; a bundle edited
-        # by hand or built from other dependencies fails the release here.
+      - name: Check the pinned bridge bundle and run its offline regressions
+        # The bridge is the signet-bridge submodule. A release pins a tagged version of it (a dev
+        # pre-release, whose tag has a hyphen, may pin an untagged commit of its vienna line), and
+        # the shipped taquito-bridge.js must be exactly what that commit's lockfile builds; a
+        # bundle edited by hand or built from other dependencies fails the release here.
         working-directory: TaquitoBridge
         run: |
+          if [[ "$GITHUB_REF_NAME" != *-* ]]; then
+            git fetch --tags --quiet origin
+            git describe --exact-match --tags HEAD || {
+              echo "::error::TaquitoBridge is not pinned to a tagged signet-bridge release"; exit 1; }
+          fi
           npm ci
           npm run build
-          git diff --exit-code -- ../Signet/Resources/taquito-bridge.js || {
-            echo "::error::Signet/Resources/taquito-bridge.js differs from a clean build of TaquitoBridge; rebuild and commit it"; exit 1; }
+          git diff --exit-code -- dist/taquito-bridge.js || {
+            echo "::error::TaquitoBridge/dist/taquito-bridge.js differs from a clean build of signet-bridge; rebuild it there and commit"; exit 1; }
           npm test
 
       - name: Run isolated native regressions

@@ -24,7 +24,7 @@ final class TaquitoBridge: @unchecked Sendable {
 
         var errorDescription: String? {
             switch self {
-            case .bundleMissing: "taquito-bridge.js is missing from the app bundle (run `npm run build` in TaquitoBridge/)"
+            case .bundleMissing: "taquito-bridge.js is missing from the app bundle (check out the TaquitoBridge submodule: `git submodule update --init`)"
             case .loadFailed(let message): "Taquito bridge failed to load: \(message)"
             case .javaScript(let message): message
             case .notAFunction(let name): "TaquitoBridge.\(name) is not a function"
@@ -120,8 +120,9 @@ final class TaquitoBridge: @unchecked Sendable {
 
     /// Every export that signs, injects or holds a Ledger session. A call to one of these has no
     /// deadline and is never cancelled: abandoning it could lose an operation outcome or release
-    /// a device still signing. `npm test` (signing-exports.cjs) checks the JavaScript sources against this
-    /// list, so a new export that signs cannot be left out unnoticed.
+    /// a device still signing. The bridge declares the same list (`TaquitoBridge/src/signing-calls.json`,
+    /// exported as `signingCalls()`): its `npm test` checks the JavaScript against it, and
+    /// `TaquitoBridgeTests.nativeSigningPolicyMatchesTheBundle` checks this copy against the bundle.
     static let signingCalls: Set<String> = [
         "sendTransfer", "sendStakingOperation", "sendRawOperation", "sendGovernanceOperation", "sendEtherlinkDeposit", "sendEtherlinkLink", "sendEtherlinkWithdrawal", "sendEvmCall", "sendEtherlinkGovernance", "sendTokenTransfer", "sendShieldDeposit", "sendOutboxExecution",
         "injectSignedBytes", "multisigOriginate", "multisigSubmit", "multisigSign", "signPayload", "provePossession", "consensusKeyProof",

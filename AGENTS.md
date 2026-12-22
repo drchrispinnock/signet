@@ -15,7 +15,7 @@ planned work.
 - `Signet/Views`: SwiftUI views; keep UI work on the main actor.
 - `SignetTests`: Swift Testing suites (`import Testing`, `@Test`, `#expect`),
   rather than XCTest.
-- `TaquitoBridge/src`: JavaScript bridge and JavaScriptCore polyfills.
+- `TaquitoBridge/`: the `signet-bridge` submodule (JavaScript bridge and polyfills; `src`, `dist`).
 
 Keep Swift 6 complete strict concurrency enabled and new cross-actor types
 `Sendable`. Preserve octez-client wallet compatibility, atomic file replacement,
@@ -39,15 +39,18 @@ For a targeted test, append
 or test) to the test command. Run validation appropriate to the change; report
 any checks that could not run.
 
-After changing bridge sources or dependencies, rebuild the committed app resource:
+`TaquitoBridge/` is the `signet-bridge` git submodule (`git submodule update --init`). Bridge
+changes are made and committed in that repository, which builds and commits its own bundle:
 
 ```sh
 cd TaquitoBridge
-npm install
+npm ci
 npm run build
+npm test
 ```
 
-The output is `Signet/Resources/taquito-bridge.js`; do not hand-edit it.
+The output is `TaquitoBridge/dist/taquito-bridge.js`, which `project.yml` ships; do not
+hand-edit it. Then advance the submodule pin here to the new signet-bridge tag.
 JavaScript promise callbacks must use `invokeMethod("then", ...)`, rather than
 a bare `then.call`, to avoid hanging Swift continuations.
 

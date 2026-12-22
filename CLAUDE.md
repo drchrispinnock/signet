@@ -44,7 +44,7 @@ well. Tests that swap the shared bridge's storage or event handler wrap themselv
 `SharedBridge.shared.run { … }` so they never overlap. Under the test host the app itself builds
 an in-memory model (`SignetApp.makeModel(isTestHost:)`): no wallet directory, backup, dApp
 storage or client is touched (`TestHostIsolationTests`). The bridge has its own offline
-regressions: `cd TaquitoBridge && npm test` (dApp preparation, dApp identity and grants,
+regressions in the signet-bridge submodule: `cd TaquitoBridge && npm test` (dApp preparation, dApp identity and grants,
 approved limits and injection outcomes).
 
 ## Branches
@@ -59,6 +59,18 @@ work by creating or checking out its `claude@…` branch and commits there; merg
 or `release`, pushing and tagging happen only when asked. `book_preview` and `book_release`
 carry the Leanpub book; `transak` holds the widget-based Transak integration that is waiting
 for a partner key.
+
+**The dev line (Vienna).** `claude@viennanet-accounts` carries Vienna's stateful accounts
+(account upgrade, keyrings, signing with a named key, tza accounts, tz7 keys) and dev
+pre-releases are tagged on it (`v0.10.0-dev.N`; a hyphenated tag publishes a pre-release). It
+pins signet-bridge's `vienna` line, which bundles a vendored octez.js built from an unpublished
+branch with our patches. It was merged into `main` and then taken off again (22 December 2026,
+`git revert -m 1 54c41a3`) so that `main` and releases sign through published octez.js only. To
+bring `main`'s changes into the dev line, first merge the revert commit with `-s ours` (once,
+already done for the first one) and then `main`, or the revert deletes the Vienna code there.
+When octez.js publishes Vienna's stateful accounts, the dev line moves to it, the bridge's
+`vienna` merges into its `main` without `vendor/`, and here the revert is reverted before the
+dev line is merged into `main` (a plain merge would bring back only the later commits).
 
 ## Releases
 
@@ -1283,15 +1295,29 @@ failed request once on its own, injection included; `src/polyfills.js` sets
 Signet's to judge (S15) and `test/approved-limits.cjs` fails if an injection call never
 settles. Octez Connect is 5.0.5.
 
-`TaquitoBridge/` is a small npm package that bundles the library (plus its `ledger-signer` and
-`@ledgerhq/hw-transport`) and JavaScriptCore polyfills
-(`src/polyfills.js`: timers, fetch, TextEncoder, crypto.getRandomValues, Buffer) into
-`Signet/Resources/taquito-bridge.js`, which is committed and shipped as an app resource.
-After changing anything under `TaquitoBridge/src` or bumping Taquito, rebuild it:
+**`TaquitoBridge/` is the git submodule `signet-bridge`** (github.com/drchrispinnock/signet-bridge,
+split out on 22 December 2026 with its history so the Windows and GTK ports share it; its
+README documents the host contract). It is a small npm package that bundles the library (plus
+its `ledger-signer` and `@ledgerhq/hw-transport`) and the polyfills (`src/polyfills.js`: timers,
+fetch, TextEncoder, crypto.getRandomValues, Buffer, WebSocket) into `dist/taquito-bridge.js`,
+which is committed **in signet-bridge** and shipped as an app resource (`project.yml` takes
+`TaquitoBridge/dist/taquito-bridge.js`). Clone Signet with `--recurse-submodules`, or run
+`git submodule update --init` after cloning. A bridge change is made in signet-bridge: work on a
+`claude@…` branch there, rebuild, commit the bundle with the source, merge to its `main`, raise
+`version()` and `package.json` and tag `v<version>` when the export surface or host contract
+changes; then advance the pin here (`git -C TaquitoBridge checkout <tag>`, commit the submodule)
+and update `TaquitoBridgeTests` (the version, and `TaquitoBridge.signingCalls` when the bridge's
+`signingCalls()` changed):
 
 ```sh
-cd TaquitoBridge && npm install && npm run build      # minified; `npm run build:dev` keeps a source map
+cd TaquitoBridge && npm ci && npm run build && npm test   # minified; `npm run build:dev` keeps a source map
 ```
+
+signet-bridge's CI rebuilds the bundle from the lockfile and refuses a difference, and
+Signet's release workflow does the same for the pinned commit and refuses a pin that is not a
+tagged release (dev pre-releases excepted). signet-bridge's `main` builds on published octez.js;
+its `vienna` line carries the vendored octez.js with Vienna's stateful accounts and is pinned
+only by the dev line (see Branches).
 
 On the Swift side `TaquitoBridge.swift` owns the `JSContext` on a serial queue, installs the
 `__signet` native object the polyfills call for timers, HTTP (URLSession), randomness and Ledger
