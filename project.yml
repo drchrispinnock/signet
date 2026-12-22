@@ -27,10 +27,10 @@ targets:
     sources:
       - path: Signet
         excludes:
-          - "Resources/taquito-bridge.js"
           - "Services/tzel_blake2s.c"
           - "Resources/GettingStarted"
-      - path: Signet/Resources/taquito-bridge.js
+      # The bridge bundle, built and committed in the signet-bridge submodule.
+      - path: TaquitoBridge/dist/taquito-bridge.js
         buildPhase: resources
       # Help > Getting Started: a copy of the book's chapter and the screenshots it shows
       # (110/, plus 120/networks.png), rendered in a window. The book itself lives elsewhere.

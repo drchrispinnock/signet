@@ -7,7 +7,17 @@ import Testing
 struct TaquitoBridgeTests {
     @Test func bundleLoadsAndReportsVersion() async throws {
         let version = try await TaquitoBridge.shared.call("version")
-        #expect(version == .string("0.15.0"))
+        #expect(version == .string("0.16.0-vienna"))
+    }
+
+    /// The bridge (signet-bridge, the `TaquitoBridge` submodule) declares which of its exports
+    /// sign, inject or hold a Ledger session; the native policy must be exactly that list, or a
+    /// signing call could be timed out as a read.
+    @Test func nativeSigningPolicyMatchesTheBundle() async throws {
+        let declared = try #require(try await TaquitoBridge.shared.call("signingCalls").arrayValue)
+        let names = declared.compactMap(\.stringValue)
+        #expect(names.count == declared.count)
+        #expect(Set(names) == TaquitoBridge.signingCalls)
     }
 
     @Test(arguments: [
