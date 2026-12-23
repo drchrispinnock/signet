@@ -217,7 +217,10 @@ struct EtherlinkLiveTests {
         let chain = TaquitoChainService(network: Network.shadownet.l2On)
         let balance = try await chain.etherlinkBalance(for: Address("tz1KqTpEZ7Yob7QbPE4Hy4Wo8fHG8LhKxZSx"))
         #expect(balance >= 0)
-        await #expect(throws: ChainError.noEtherlinkNode) { _ = try await TaquitoChainService(network: .shadownet).etherlinkBalance(for: Address("tz1KqTpEZ7Yob7QbPE4Hy4Wo8fHG8LhKxZSx")) }
+        // Shadownet has Layer 2 on by default since 0.9.23, so turn it off to see the refusal.
+        var l2Off = Network.shadownet
+        l2Off.l2Enabled = false
+        await #expect(throws: ChainError.noEtherlinkNode) { _ = try await TaquitoChainService(network: l2Off).etherlinkBalance(for: Address("tz1KqTpEZ7Yob7QbPE4Hy4Wo8fHG8LhKxZSx")) }
         var wrongChain = Network.shadownet.l2On
         wrongChain.expectedL2ChainID = Network.mainnet.expectedL2ChainID
         await #expect(throws: ChainError.wrongChain(expected: Network.mainnet.expectedL2ChainID!, found: Network.shadownet.expectedL2ChainID!)) {

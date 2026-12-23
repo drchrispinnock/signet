@@ -113,7 +113,8 @@ struct QuantumnetStakingTests {
             _ = try await chain.waitForConfirmation(of: s)
             try await Task.sleep(for: .seconds(8))
             let after = try await chain.tezBalance(for: wallet.address)
-            #expect(after.staked >= 5, Comment(rawValue: "staked \(after.staked)"))
+            // Staked tez are held as pseudotokens, so reading them back can round down a mutez or so (4.999999 seen).
+            #expect(after.staked >= 4.99999, Comment(rawValue: "staked \(after.staked)"))
         } else {
             print("baker \(baker.alias ?? baker.address.value) does not accept staking; skipped the stake step")
         }
